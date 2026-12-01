@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Workspace.shared.restore()
         Notifier.shared.setUp()
+        ScreenCapture.removeOld()
         appearanceObservation = NSApp.observe(\.effectiveAppearance) { _, _ in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { Self.appearanceDidChange() }
@@ -161,6 +162,9 @@ struct MerlixCommands: Commands {
                 .keyboardShortcut("d", modifiers: [.command, .shift])
             Button("Equalize Splits") { Workspace.shared.selectedSession?.paneHost?.equalize() }
                 .keyboardShortcut("=", modifiers: [.command, .control])
+            Button("Capture Screen…") {
+                if let session = Workspace.shared.selectedSession { ScreenCapture.capture(into: session) }
+            }
             Divider()
             Button("Restart Session") {
                 if let session = Workspace.shared.selectedSession { Workspace.shared.requestRestart(session) }

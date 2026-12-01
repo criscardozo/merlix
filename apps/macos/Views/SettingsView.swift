@@ -22,6 +22,7 @@ private struct GeneralPane: View {
     @AppStorage("sidebarVisible", store: .merlix) private var sidebarVisible = true
     @AppStorage(HiddenSidebarStyle.key, store: .merlix) private var hiddenStyle = HiddenSidebarStyle.focus.rawValue
     @AppStorage(Workspace.startAllAtLaunchKey, store: .merlix) private var startAllAtLaunch = false
+    @AppStorage(ScreenCapture.hidesMerlixKey, store: .merlix) private var captureHidesMerlix = true
 
     var body: some View {
         Form {
@@ -47,6 +48,16 @@ private struct GeneralPane: View {
                 Text("Sessions")
             } footer: {
                 Text("Otherwise a session starts the first time you open it, unless its project is set to start when Merlix opens.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            }
+
+            Section {
+                Toggle("Hide Merlix while capturing", isOn: $captureHidesMerlix)
+            } header: {
+                Text("Screen capture")
+            } footer: {
+                Text("The camera button above the terminal captures a region, or a window after pressing Space, and pastes it into the session.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }
@@ -256,6 +267,7 @@ private struct PermissionsPane: View {
     @State private var notifications: UNAuthorizationStatus?
     @State private var hooksInstalled = ClaudeHookInstaller.isInstalled
     @State private var hookError: String?
+    @State private var screenRecording = CGPreflightScreenCaptureAccess()
 
     var body: some View {
         Form {
@@ -307,6 +319,26 @@ private struct PermissionsPane: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                LabeledContent {
+                    HStack(spacing: 10) {
+                        if screenRecording {
+                            Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        } else {
+                            Label("Off", systemImage: "circle.dashed").foregroundStyle(.secondary)
+                            Button("Open System Settings") {
+                                CGRequestScreenCaptureAccess()
+                                ScreenCapture.openSystemSettings()
+                            }
+                        }
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Screen Recording")
+                        Text("Lets the camera button capture other apps' windows.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             } header: {
                 Text("macOS")
             } footer: {
@@ -351,6 +383,7 @@ private struct PermissionsPane: View {
     private func refresh() async {
         notifications = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
         hooksInstalled = ClaudeHookInstaller.isInstalled
+        screenRecording = CGPreflightScreenCaptureAccess()
     }
 }
 

@@ -39,6 +39,9 @@ It is named after Merlí, a black cat.
   drag and drop. Icons come from the project folder (`icon.png`, favicons, an Xcode app
   icon), its GitHub owner, or an initial.
 - **Layouts.** A sidebar, tabs across the title bar, or a single focused session.
+- **Screen capture.** The camera button above the terminal captures a region, or a window
+  after pressing Space, and pastes it into the session, where Claude attaches the image.
+  Merlix hides while you pick. Needs Screen Recording permission (Settings › Permissions).
 - **Terminal comforts.** Splits (⌘D, ⇧⌘D), find (⌘F), go to a session (⌘P), a command palette (⇧⌘P), file drop,
   secure input at password prompts, and Look Up.
 - **Files.** A panel with the project's files (⌥⌘B), kept current as Claude changes them,

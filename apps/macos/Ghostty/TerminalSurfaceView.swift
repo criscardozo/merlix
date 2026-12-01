@@ -759,7 +759,6 @@ extension TerminalSurfaceView {
     /// Dropped files arrive as shell-escaped paths, text as is. Both go through
     /// libghostty's paste path, so paste protection still applies.
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        guard let surface else { return false }
         let items = sender.draggingPasteboard.pasteboardItems ?? []
         let strings = items.compactMap { item -> String? in
             if let plist = item.propertyList(forType: .fileURL),
@@ -768,8 +767,16 @@ extension TerminalSurfaceView {
             }
             return item.string(forType: .string)
         }
-        let text = strings.joined(separator: " ")
-        guard !text.isEmpty else { return false }
+        return pasteText(strings.joined(separator: " "))
+    }
+
+    /// Files as shell-escaped paths, as if they had been dropped here.
+    func paste(paths: [URL]) {
+        _ = pasteText(paths.map { Self.shellEscape($0.path) }.joined(separator: " "))
+    }
+
+    private func pasteText(_ text: String) -> Bool {
+        guard let surface, !text.isEmpty else { return false }
         window?.makeFirstResponder(self)
         text.withCString { ghostty_surface_paste_text(surface, $0, UInt(strlen($0))) }
         return true

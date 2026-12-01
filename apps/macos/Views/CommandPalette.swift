@@ -120,6 +120,7 @@ struct CommandPalette: View {
                 Item(id: "equalize", title: "Equalize Splits", detail: "⌃⌘=") { selected.paneHost?.equalize() },
                 Item(id: "close", title: "Close Session or Pane", detail: "⌘W") { workspace.closeSelectedSession() },
                 Item(id: "restart", title: "Restart Session") { workspace.requestRestart(selected) },
+                Item(id: "capture", title: "Capture Screen…") { ScreenCapture.capture(into: selected) },
             ]
         }
         items += [

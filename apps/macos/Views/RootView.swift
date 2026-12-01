@@ -131,6 +131,7 @@ private struct DetailCard: View {
                 } else {
                     CardHeader(session: workspace.selectedSession)
                 }
+                CaptureButton()
                 FilesToggle()
                     .padding(.trailing, 10)
             }
@@ -304,6 +305,27 @@ struct AddMenuItems: View {
 }
 
 /// Shows or hides the files panel on the right.
+/// Captures a region or window and pastes it into the selected session.
+struct CaptureButton: View {
+    @Environment(Workspace.self) private var workspace
+
+    var body: some View {
+        Button {
+            if let session = workspace.selectedSession { ScreenCapture.capture(into: session) }
+        } label: {
+            Image(systemName: "camera.viewfinder")
+                .frame(width: 26, height: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 14))
+        .foregroundStyle(.secondary)
+        .disabled(workspace.selectedSession == nil)
+        .help("Capture a region or window into this session")
+        .accessibilityLabel("Capture Screen")
+    }
+}
+
 struct FilesToggle: View {
     @AppStorage("filesVisible", store: .merlix) private var filesVisible = false
 
