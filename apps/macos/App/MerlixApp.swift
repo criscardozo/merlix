@@ -87,12 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         guard GhosttyRuntime.shared.needsConfirmQuit else { return .terminateNow }
-        let alert = NSAlert()
-        alert.messageText = "Quit Merlix?"
-        alert.informativeText = "Sessions are still running and will be terminated."
-        alert.addButton(withTitle: "Quit")
-        alert.addButton(withTitle: "Cancel")
-        return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
+        return QuitCountdown().run() ? .terminateNow : .terminateCancel
     }
 
     func applicationWillTerminate(_ notification: Notification) {
