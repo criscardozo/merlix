@@ -12,6 +12,9 @@ struct SidebarView: View {
     /// sidebar, so the payload is kept here rather than read back from the pasteboard.
     @State private var dragging: DragItem?
     @State private var dropMark: DropMark?
+    @AppStorage(SidebarMetrics.textSizeKey, store: .merlix) private var textSize = 13.0
+
+    private var metrics: SidebarMetrics { SidebarMetrics(textSize: textSize) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,7 +41,7 @@ struct SidebarView: View {
                                 Button("New Group…") { workspace.promptForNewGroup() }
                             }
                                 .overlay(alignment: .bottom) { mark(.header(nil), before: false) }
-                                .onDrop(of: [.merlixItem], delegate: dropDelegate(.header(nil), height: Self.headerHeight))
+                                .onDrop(of: [.merlixItem], delegate: dropDelegate(.header(nil), height: metrics.groupHeader))
                         }
                         ForEach(loose) { projectItem($0) }
                     }
@@ -57,7 +60,7 @@ struct SidebarView: View {
                                 dragging = .group(group.id)
                                 return NSItemProvider.merlixItem()
                             }
-                            .onDrop(of: [.merlixItem], delegate: dropDelegate(.header(group.id), height: Self.headerHeight))
+                            .onDrop(of: [.merlixItem], delegate: dropDelegate(.header(group.id), height: metrics.groupHeader))
                         if !group.isCollapsed {
                             ForEach(projects) { projectItem($0) }
                         }
@@ -81,6 +84,7 @@ struct SidebarView: View {
 
             UsageFooter()
         }
+        .environment(\.sidebarMetrics, metrics)
         .alert("Rename Session", isPresented: presence($renaming)) {
             TextField("Name", text: $text)
             Button("Rename") { if let renaming { workspace.rename(renaming, to: text) } }
@@ -112,10 +116,11 @@ struct SidebarView: View {
                 return NSItemProvider.merlixItem()
             }
             .onDrop(of: [.merlixItem], delegate: dropDelegate(
-                .project(project.id), height: sessions.first.map(StatusLine.shows) == true ? 44 : Self.rowHeight))
+                .project(project.id),
+                height: sessions.first.map(StatusLine.shows) == true ? metrics.projectRowWithStatus : metrics.projectRow))
         ForEach(sessions.dropFirst()) { session in
             SessionRow(session: session, selected: session.id == workspace.selectedSessionID)
-                .padding(.leading, 26)
+                .padding(.leading, metrics.sessionIndent)
                 .onTapGesture { workspace.select(session.id) }
                 .contextMenu { sessionMenu(session) }
                 // Dropped elsewhere, it becomes an item of its own.
@@ -127,9 +132,6 @@ struct SidebarView: View {
     }
 
     // MARK: Reordering
-
-    private static let rowHeight: CGFloat = 32
-    private static let headerHeight: CGFloat = 36
 
     /// A line where the dragged item would land.
     @ViewBuilder
@@ -377,6 +379,7 @@ private struct GroupHeader<Menu: View>: View {
     let toggle: (() -> Void)?
     @ViewBuilder let menu: () -> Menu
     @State private var hovering = false
+    @Environment(\.sidebarMetrics) private var metrics
 
     var body: some View {
         let needsYou = projects.flatMap { workspace.sessions(in: $0) }.filter { $0.status == .needsYou && !$0.muted }.count
@@ -396,7 +399,7 @@ private struct GroupHeader<Menu: View>: View {
             }
             MoreButton(visible: hovering, menu: menu)
         }
-        .font(.system(size: 11, weight: .semibold))
+        .font(.system(size: metrics.smallText, weight: .semibold))
         .padding(.leading, 10)
         .padding(.trailing, 4)
         .padding(.top, 12)
@@ -442,10 +445,11 @@ private struct ProjectRow<Menu: View>: View {
     let selected: Bool
     @ViewBuilder let menu: () -> Menu
     @State private var hovering = false
+    @Environment(\.sidebarMetrics) private var metrics
 
     var body: some View {
         HStack(spacing: 9) {
-            ProjectIconView(project: project, size: 18)
+            ProjectIconView(project: project, size: metrics.projectIcon)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 9) {
                     Text(project.name)
@@ -462,17 +466,17 @@ private struct ProjectRow<Menu: View>: View {
             ZStack {
                 if let session, !hovering {
                     StatusIcon(status: session.status, unread: session.unread, animated: true)
-                        .frame(width: 15, height: 15)
+                        .frame(width: metrics.statusIcon, height: metrics.statusIcon)
                 }
                 MoreButton(visible: hovering, menu: menu)
             }
             .frame(width: 22, height: 22)
         }
-        .font(.system(size: 13))
+        .font(.system(size: metrics.textSize))
         .opacity(session?.isRunning == true || selected || hovering ? 1 : 0.6)
         .padding(.leading, 8)
         .padding(.trailing, 4)
-        .frame(height: session.map(StatusLine.shows) == true ? 44 : 32)
+        .frame(height: session.map(StatusLine.shows) == true ? metrics.projectRowWithStatus : metrics.projectRow)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(.primary.opacity(selected ? 0.1 : hovering ? 0.04 : 0)))

@@ -29,6 +29,7 @@ private struct GeneralPane: View {
     @AppStorage(PaneSettings.highlightKey, store: .merlix) private var highlightPane = true
     @AppStorage(PaneSettings.dimKey, store: .merlix) private var dimPanes = true
     @AppStorage(PaneSettings.dimAmountKey, store: .merlix) private var dimAmount = 0.3
+    @AppStorage(SidebarMetrics.textSizeKey, store: .merlix) private var sidebarTextSize = 13.0
 
     var body: some View {
         Form {
@@ -46,6 +47,26 @@ private struct GeneralPane: View {
                 Text("⌃⌘S and the sidebar button switch between Sidebar and the hidden layout chosen here.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
+            }
+
+            Section("Sidebar") {
+                LabeledContent("Text size") {
+                    HStack(spacing: 8) {
+                        Slider(value: $sidebarTextSize, in: SidebarMetrics.textSizes, step: 1) {
+                            EmptyView()
+                        } minimumValueLabel: {
+                            Text("A").font(.system(size: 10))
+                        } maximumValueLabel: {
+                            Text("A").font(.system(size: 16))
+                        }
+                        .labelsHidden()
+                        Text("\(Int(sidebarTextSize)) pt")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 40, alignment: .trailing)
+                    }
+                    .frame(maxWidth: 300)
+                }
             }
 
             Section {

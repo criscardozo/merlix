@@ -1,9 +1,37 @@
 import SwiftUI
 
+/// Sizes in the sidebar, scaled from its text size (Settings › General › Sidebar).
+/// Elsewhere the defaults keep the sizes the rows were designed at.
+struct SidebarMetrics: Equatable {
+    static let textSizeKey = "sidebarTextSize"
+    static let textSizes: ClosedRange<Double> = 11...16
+
+    var textSize: CGFloat = 13
+
+    var scale: CGFloat { textSize / 13 }
+    /// Group labels and the status line.
+    var smallText: CGFloat { max(10, textSize - 2) }
+    var projectRow: CGFloat { (32 * scale).rounded() }
+    var projectRowWithStatus: CGFloat { (44 * scale).rounded() }
+    var sessionRow: CGFloat { (30 * scale).rounded() }
+    var sessionRowWithStatus: CGFloat { (42 * scale).rounded() }
+    var groupHeader: CGFloat { (36 * scale).rounded() }
+    var projectIcon: CGFloat { (18 * scale).rounded() }
+    var statusIcon: CGFloat { (15 * scale).rounded() }
+    var mark: CGFloat { (9 * scale).rounded() }
+    /// Extra sessions sit under their project's name.
+    var sessionIndent: CGFloat { (26 * scale).rounded() }
+}
+
+extension EnvironmentValues {
+    @Entry var sidebarMetrics = SidebarMetrics()
+}
+
 struct SessionRow: View {
     let session: Session
     let selected: Bool
     @State private var hovering = false
+    @Environment(\.sidebarMetrics) private var metrics
 
     var body: some View {
         HStack(spacing: 10) {
@@ -20,12 +48,12 @@ struct SessionRow: View {
             }
             Spacer(minLength: 4)
             StatusIcon(status: session.status, unread: session.unread, animated: true)
-                .frame(width: 15, height: 15)
+                .frame(width: metrics.statusIcon, height: metrics.statusIcon)
         }
-        .font(.system(size: 13))
+        .font(.system(size: metrics.textSize))
         .opacity(session.isRunning || selected ? 1 : 0.55)
         .padding(.horizontal, 10)
-        .frame(height: StatusLine.shows(session) ? 42 : 30)
+        .frame(height: StatusLine.shows(session) ? metrics.sessionRowWithStatus : metrics.sessionRow)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(.primary.opacity(selected ? 0.1 : hovering ? 0.04 : 0)))
@@ -41,6 +69,7 @@ struct StatusLine: View {
     var animated = false
     @AppStorage(BlockedAnimation.key, store: .merlix) private var animation = BlockedAnimation.none.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.sidebarMetrics) private var metrics
 
     static func shows(_ session: Session) -> Bool {
         (session.status == .needsYou || session.status == .error)
@@ -64,7 +93,7 @@ struct StatusLine: View {
                         .truncationMode(.tail)
                 }
             }
-            .font(.system(size: 11))
+            .font(.system(size: metrics.smallText))
             .help([session.statusKind, session.statusMessage].compactMap { $0 }.joined(separator: "\n"))
         }
     }
@@ -74,10 +103,12 @@ struct StatusLine: View {
 /// a prompt for a plain shell.
 struct ProgramMark: View {
     let session: Session
-    var size: CGFloat = 9
+    var size: CGFloat?
+    @Environment(\.sidebarMetrics) private var metrics
 
     var body: some View {
         let claude = session.runsClaude
+        let size = size ?? metrics.mark
         Group {
             if claude {
                 Image(systemName: "asterisk")
@@ -95,9 +126,11 @@ struct ProgramMark: View {
 
 /// Beside a muted session's name.
 struct MutedMark: View {
+    @Environment(\.sidebarMetrics) private var metrics
+
     var body: some View {
         Image(systemName: "bell.slash.fill")
-            .font(.system(size: 9))
+            .font(.system(size: metrics.mark))
             .foregroundStyle(.tertiary)
             .help("Muted: no notifications, not counted in the Dock badge")
             .accessibilityLabel("Muted")
