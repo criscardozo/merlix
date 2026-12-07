@@ -345,6 +345,11 @@ final class Workspace {
         select(next.id)
     }
 
+    /// Keeps a session bold in the sidebar until it is selected again.
+    func toggleUnread(_ session: Session) {
+        session.unread.toggle()
+    }
+
     func rename(_ session: Session, to name: String) {
         session.name = name.trimmingCharacters(in: .whitespaces)
         save()
@@ -676,7 +681,9 @@ final class Workspace {
             guard let session, session.status == .needsYou else { return }
             set(session, to: .idle)
         case .focused:
-            session?.unread = false
+            // Focus coming back to the same pane (after the palette or find bar)
+            // is not a new look; it would undo Mark as Unread.
+            if session?.focusedSurface !== view { session?.unread = false }
             session?.focusedSurface = view
             if let session, session.id == selectedSessionID { visit(session.id, view) }
         case .openLink(let text):

@@ -144,6 +144,9 @@ struct CommandPalette: View {
                 Item(id: "split-down", title: "Split Down", detail: "⇧⌘D") { workspace.splitSelected(.down) },
                 Item(id: "equalize", title: "Equalize Splits", detail: "⌃⌘=") { selected.paneHost?.equalize() },
                 Item(id: "close", title: "Close Session or Pane", detail: "⌘W") { workspace.closeSelectedSession() },
+                Item(id: "unread", title: selected.unread ? "Mark as Read" : "Mark as Unread", detail: "⌥⌘U") {
+                    workspace.toggleUnread(selected)
+                },
                 Item(id: "restart", title: "Restart Session") { workspace.requestRestart(selected) },
                 Item(id: "capture", title: "Capture Screen…") { ScreenCapture.capture(into: selected) },
             ]

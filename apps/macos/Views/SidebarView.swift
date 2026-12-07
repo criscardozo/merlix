@@ -214,6 +214,7 @@ struct SidebarView: View {
             text = session.name.isEmpty ? session.displayName : session.name
             renaming = session
         }
+        Button(session.unread ? "Mark as Read" : "Mark as Unread") { workspace.toggleUnread(session) }
         Button("Restart Session") { workspace.requestRestart(session) }
         Divider()
         Button("Close Session", role: .destructive) {
@@ -248,6 +249,7 @@ struct SidebarView: View {
                 text = session.name.isEmpty ? session.displayName : session.name
                 renaming = session
             }
+            Button(session.unread ? "Mark as Read" : "Mark as Unread") { workspace.toggleUnread(session) }
         }
         Divider()
         Button("Remove Project", role: .destructive) { workspace.removeProject(project) }

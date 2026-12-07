@@ -166,6 +166,11 @@ struct MerlixCommands: Commands {
                 if let session = Workspace.shared.selectedSession { ScreenCapture.capture(into: session) }
             }
             Divider()
+            Button(Workspace.shared.selectedSession?.unread == true ? "Mark as Read" : "Mark as Unread") {
+                if let session = Workspace.shared.selectedSession { Workspace.shared.toggleUnread(session) }
+            }
+                .keyboardShortcut("u", modifiers: [.command, .option])
+                .disabled(Workspace.shared.selectedSession == nil)
             Button("Restart Session") {
                 if let session = Workspace.shared.selectedSession { Workspace.shared.requestRestart(session) }
             }
