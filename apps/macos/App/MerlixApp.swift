@@ -163,6 +163,9 @@ struct MerlixCommands: Commands {
                 .keyboardShortcut("d")
             Button("Split Down") { Workspace.shared.splitSelected(.down) }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
+            // ⌥⌘D shows and hides the Dock everywhere in macOS.
+            Button("Split Best Fit") { Workspace.shared.splitSelectedBestFit() }
+                .keyboardShortcut("d", modifiers: [.command, .option, .shift])
             Button("Equalize Splits") { Workspace.shared.selectedSession?.paneHost?.equalize() }
                 .keyboardShortcut("=", modifiers: [.command, .control])
             Button(Workspace.shared.selectedSession?.zoomed == true ? "Unzoom Pane" : "Zoom Pane") {

@@ -529,6 +529,14 @@ final class Workspace {
         split(surface, in: session, direction: direction)
     }
 
+    /// Splits the active pane across its longer side, as Ghostty's `new_split:auto` does.
+    func splitSelectedBestFit() {
+        guard let session = selectedSession else { return }
+        session.paneHost?.unzoom()
+        guard let surface = session.activeSurface else { return }
+        split(surface, in: session, direction: surface.bounds.width > surface.bounds.height ? .right : .down)
+    }
+
     /// Shows the active pane alone, or all of them again.
     func toggleZoomSelected() {
         guard let session = selectedSession, let host = session.paneHost, let surface = session.activeSurface,

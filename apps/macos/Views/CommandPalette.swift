@@ -152,6 +152,7 @@ struct CommandPalette: View {
                 Item(id: "find", title: "Find…", detail: "⌘F") { selected.activeSurface?.performBinding("start_search") },
                 Item(id: "split-right", title: "Split Right", detail: "⌘D") { workspace.splitSelected(.right) },
                 Item(id: "split-down", title: "Split Down", detail: "⇧⌘D") { workspace.splitSelected(.down) },
+                Item(id: "split-fit", title: "Split Best Fit", detail: "⌥⇧⌘D") { workspace.splitSelectedBestFit() },
                 Item(id: "equalize", title: "Equalize Splits", detail: "⌃⌘=") { selected.paneHost?.equalize() },
                 Item(id: "zoom", title: selected.zoomed ? "Unzoom Pane" : "Zoom Pane", detail: "⇧⌘↩") { workspace.toggleZoomSelected() },
                 Item(id: "close", title: "Close Session or Pane", detail: "⌘W") { workspace.closeSelectedSession() },
