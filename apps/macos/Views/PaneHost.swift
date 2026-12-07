@@ -3,9 +3,12 @@ import AppKit
 /// Settings › General › Panes.
 enum PaneSettings {
     static let balanceKey = "paneAutoBalance"
+    static let highlightKey = "paneHighlight"
+    static let dimKey = "paneDimInactive"
+    static let dimAmountKey = "paneDimAmount"
 
     static func registerDefaults() {
-        UserDefaults.merlix.register(defaults: [balanceKey: true])
+        UserDefaults.merlix.register(defaults: [balanceKey: true, highlightKey: true, dimKey: true, dimAmountKey: 0.3])
     }
 
     static var balances: Bool { UserDefaults.merlix.bool(forKey: balanceKey) }
@@ -15,9 +18,40 @@ enum PaneSettings {
 /// surface at each leaf. The host stays the same view for the session's whole
 /// life, so the window can swap sessions without disturbing their splits.
 final class PaneHost: NSView {
+    /// Draws the active pane's edge and dims the others, above every pane.
+    private let overlay = PaneOverlay()
+
     init(_ surface: TerminalSurfaceView) {
         super.init(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
+        overlay.frame = bounds
+        overlay.autoresizingMask = [.width, .height]
+        overlay.host = self
+        addSubview(overlay)
         place(surface, in: self)
+    }
+
+    /// The pane with focus, for the highlight; the first pane when unset.
+    weak var active: TerminalSurfaceView? {
+        didSet { overlay.needsDisplay = true }
+    }
+
+    fileprivate var highlighted: TerminalSurfaceView? {
+        let all = surfaces
+        return active.flatMap { all.contains($0) ? $0 : nil } ?? all.first
+    }
+
+    /// The panes on show: all of them, or the zoomed one.
+    fileprivate var visibleSurfaces: [TerminalSurfaceView] {
+        zoomed.map { [$0] } ?? surfaces
+    }
+
+    func refreshHighlight() {
+        overlay.needsDisplay = true
+    }
+
+    private func layoutChanged() {
+        overlay.needsDisplay = true
+        onLayoutChange?()
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -33,7 +67,7 @@ final class PaneHost: NSView {
     var onLayoutChange: (() -> Void)?
 
     /// The single surface or the outermost split.
-    private var root: NSView? { subviews.first { $0 !== zoomed } }
+    private var root: NSView? { subviews.first { $0 !== zoomed && $0 !== overlay } }
 
     /// Every surface, in reading order: left to right, top to bottom.
     var surfaces: [TerminalSurfaceView] { root.map(leaves) ?? [] }
@@ -58,7 +92,7 @@ final class PaneHost: NSView {
         zoomed = surface
         zoomPlaceholder = placeholder
         if hadFocus { window?.makeFirstResponder(surface) }
-        onLayoutChange?()
+        layoutChanged()
     }
 
     /// Puts the zoomed pane back in its place; any change to the splits starts with this.
@@ -71,7 +105,7 @@ final class PaneHost: NSView {
         replace(placeholder, in: split, with: surface)
         root?.isHidden = false
         if hadFocus { window?.makeFirstResponder(surface) }
-        onLayoutChange?()
+        layoutChanged()
     }
 
     /// The pane beside `surface` and which side of it `surface` is on, so a
@@ -115,7 +149,7 @@ final class PaneHost: NSView {
             split.setExtents(Array(repeating: split.length / 2, count: 2))
         }
         if PaneSettings.balances { balance() }
-        onLayoutChange?()
+        layoutChanged()
     }
 
     /// Takes a surface out; the pane before it (or after, for the first) grows into its space.
@@ -125,7 +159,7 @@ final class PaneHost: NSView {
               let index = split.arrangedSubviews.firstIndex(of: surface) else { return }
         defer {
             if PaneSettings.balances { balance() }
-            onLayoutChange?()
+            layoutChanged()
         }
         var extents = split.extents
         let freed = extents.remove(at: index) + split.dividerThickness
@@ -200,7 +234,7 @@ final class PaneHost: NSView {
         while let split = child.superview as? PaneSplitView {
             if split.isVertical == vertical, let index = split.arrangedSubviews.firstIndex(of: child) {
                 split.userSized = true
-                defer { onLayoutChange?() }
+                defer { layoutChanged() }
                 // Prefer the divider after this pane; the last pane uses the one before it.
                 let divider = index < split.arrangedSubviews.count - 1 ? index : index - 1
                 let frame = split.arrangedSubviews[divider].frame
@@ -216,7 +250,7 @@ final class PaneHost: NSView {
     /// Balances every split, also those sized by hand.
     func equalize() {
         balance(all: true)
-        onLayoutChange?()
+        layoutChanged()
     }
 
     private func replace(_ old: NSView, in parent: NSView, with new: NSView) {
@@ -236,7 +270,7 @@ final class PaneHost: NSView {
     private func place(_ view: NSView, in parent: NSView) {
         view.frame = parent.bounds
         view.autoresizingMask = [.width, .height]
-        parent.addSubview(view)
+        parent.addSubview(view, positioned: .below, relativeTo: parent === self ? overlay : nil)
     }
 }
 
@@ -252,6 +286,22 @@ final class PaneSplitView: NSSplitView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     override var dividerColor: NSColor { .separatorColor }
+
+    private var host: PaneHost? {
+        var view = superview
+        while let current = view, !(current is PaneHost) { view = current.superview }
+        return view as? PaneHost
+    }
+
+    override func resizeSubviews(withOldSize oldSize: NSSize) {
+        super.resizeSubviews(withOldSize: oldSize)
+        host?.refreshHighlight()
+    }
+
+    override func setPosition(_ position: CGFloat, ofDividerAt dividerIndex: Int) {
+        super.setPosition(position, ofDividerAt: dividerIndex)
+        host?.refreshHighlight()
+    }
 
     /// Each pane's width (side by side) or height (stacked).
     var extents: [CGFloat] {
@@ -290,8 +340,43 @@ final class PaneSplitView: NSSplitView {
         super.mouseDown(with: event)
         guard extents != before else { return }
         userSized = true
-        var view: NSView? = superview
-        while let current = view, !(current is PaneHost) { view = current.superview }
-        (view as? PaneHost)?.onLayoutChange?()
+        host?.onLayoutChange?()
+    }
+}
+
+/// Above the panes: a thin accent edge round the active one and a veil of the
+/// terminal's background over the rest. Clicks go through to the panes.
+private final class PaneOverlay: NSView {
+    weak var host: PaneHost?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .duringViewResize
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let host, let active = host.highlighted else { return }
+        let panes = host.visibleSurfaces
+        guard panes.count > 1 else { return }
+        let defaults = UserDefaults.merlix
+        if defaults.bool(forKey: PaneSettings.dimKey) {
+            let background = GhosttyRuntime.shared.background
+            NSColor(srgbRed: background.red, green: background.green, blue: background.blue,
+                    alpha: defaults.double(forKey: PaneSettings.dimAmountKey)).setFill()
+            for pane in panes where pane !== active {
+                NSBezierPath(rect: convert(pane.bounds, from: pane)).fill()
+            }
+        }
+        if defaults.bool(forKey: PaneSettings.highlightKey) {
+            let edge = NSBezierPath(rect: convert(active.bounds, from: active).insetBy(dx: 1, dy: 1))
+            edge.lineWidth = 2
+            NSColor.controlAccentColor.withAlphaComponent(0.7).setStroke()
+            edge.stroke()
+        }
     }
 }

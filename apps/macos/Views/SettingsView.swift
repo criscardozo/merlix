@@ -26,6 +26,9 @@ private struct GeneralPane: View {
     @AppStorage(Workspace.startAllAtLaunchKey, store: .merlix) private var startAllAtLaunch = false
     @AppStorage(ScreenCapture.hidesMerlixKey, store: .merlix) private var captureHidesMerlix = true
     @AppStorage(PaneSettings.balanceKey, store: .merlix) private var balancePanes = true
+    @AppStorage(PaneSettings.highlightKey, store: .merlix) private var highlightPane = true
+    @AppStorage(PaneSettings.dimKey, store: .merlix) private var dimPanes = true
+    @AppStorage(PaneSettings.dimAmountKey, store: .merlix) private var dimAmount = 0.3
 
     var body: some View {
         Form {
@@ -57,10 +60,18 @@ private struct GeneralPane: View {
 
             Section {
                 Toggle("Balance panes when one opens or closes", isOn: $balancePanes)
+                Toggle("Outline the active pane", isOn: $highlightPane)
+                Toggle("Dim the other panes", isOn: $dimPanes)
+                if dimPanes {
+                    LabeledContent("Dimming") {
+                        Slider(value: $dimAmount, in: 0.1...0.6)
+                            .frame(maxWidth: 260)
+                    }
+                }
             } header: {
                 Text("Panes")
             } footer: {
-                Text("Dividers you drag stay where you put them. Equalize Splits (⌃⌘=) balances them all again.")
+                Text("Dividers you drag stay where you put them; Equalize Splits (⌃⌘=) balances them all again. The outline and dimming show while a session has more than one pane.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }

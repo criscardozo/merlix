@@ -75,9 +75,13 @@ final class Workspace {
         GhosttyRuntime.shared.undoHandler = { [weak self] in
             self?.reopenClosed() ?? false
         }
-        // Settings › Alerts decides which states the Dock badge counts.
+        // Settings › Alerts decides which states the Dock badge counts, and
+        // Settings › General how the active pane stands out.
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.updateBadge() }
+            MainActor.assumeIsolated {
+                self?.updateBadge()
+                for session in self?.sessions ?? [] { session.paneHost?.refreshHighlight() }
+            }
         }
     }
 
