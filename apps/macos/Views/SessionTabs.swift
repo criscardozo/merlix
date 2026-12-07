@@ -71,6 +71,7 @@ private struct SessionTab: View {
                 .fontWeight(session.unread ? .semibold : .regular)
                 .lineLimit(1)
                 .truncationMode(.tail)
+            if session.muted { MutedMark() }
             Spacer(minLength: 0)
             ZStack {
                 StatusIcon(status: session.status, unread: session.unread)

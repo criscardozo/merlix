@@ -89,6 +89,7 @@ struct CommandPalette: View {
             }
             Text(item.title)
                 .lineLimit(1)
+            if item.session?.muted == true { MutedMark() }
             Spacer()
             Text(item.detail)
                 .foregroundStyle(.secondary)
@@ -147,6 +148,7 @@ struct CommandPalette: View {
                 Item(id: "unread", title: selected.unread ? "Mark as Read" : "Mark as Unread", detail: "⌥⌘U") {
                     workspace.toggleUnread(selected)
                 },
+                Item(id: "mute", title: selected.muted ? "Unmute Session" : "Mute Session") { workspace.toggleMuted(selected) },
                 Item(id: "restart", title: "Restart Session") { workspace.requestRestart(selected) },
                 Item(id: "capture", title: "Capture Screen…") { ScreenCapture.capture(into: selected) },
             ]

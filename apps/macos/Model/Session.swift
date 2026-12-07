@@ -54,6 +54,8 @@ final class Session: Identifiable {
     var status: SessionStatus = .idle
     /// Something happened the user has not looked at yet.
     var unread = false
+    /// No notifications and not counted in the Dock badge.
+    var muted = false
     var lastActivity: Date
     var isRunning = false
     /// Claude Code's own session, learnt from its hooks; used to resume it.
@@ -91,7 +93,7 @@ final class Session: Identifiable {
 
     init(
         id: UUID = UUID(), projectID: UUID, name: String, command: String, lastActivity: Date = .now,
-        claudeSessionID: String? = nil, transcriptPath: String? = nil, claudeDirectory: String? = nil
+        claudeSessionID: String? = nil, transcriptPath: String? = nil, claudeDirectory: String? = nil, muted: Bool = false
     ) {
         self.id = id
         self.projectID = projectID
@@ -101,6 +103,7 @@ final class Session: Identifiable {
         self.claudeSessionID = claudeSessionID
         self.transcriptPath = transcriptPath
         self.claudeDirectory = claudeDirectory
+        self.muted = muted
     }
 
     /// Activity order: needs you, finished unseen, working, then the rest.

@@ -11,6 +11,7 @@ struct SessionRow: View {
                 .fontWeight(session.unread ? .semibold : .regular)
                 .lineLimit(1)
                 .truncationMode(.tail)
+            if session.muted { MutedMark() }
             Spacer(minLength: 4)
             StatusIcon(status: session.status, unread: session.unread)
                 .frame(width: 15, height: 15)
@@ -24,6 +25,17 @@ struct SessionRow: View {
                 .fill(.primary.opacity(selected ? 0.1 : hovering ? 0.04 : 0)))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+    }
+}
+
+/// Beside a muted session's name.
+struct MutedMark: View {
+    var body: some View {
+        Image(systemName: "bell.slash.fill")
+            .font(.system(size: 9))
+            .foregroundStyle(.tertiary)
+            .help("Muted: no notifications, not counted in the Dock badge")
+            .accessibilityLabel("Muted")
     }
 }
 

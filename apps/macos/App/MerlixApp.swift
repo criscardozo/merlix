@@ -171,6 +171,10 @@ struct MerlixCommands: Commands {
             }
                 .keyboardShortcut("u", modifiers: [.command, .option])
                 .disabled(Workspace.shared.selectedSession == nil)
+            Button(Workspace.shared.selectedSession?.muted == true ? "Unmute Session" : "Mute Session") {
+                if let session = Workspace.shared.selectedSession { Workspace.shared.toggleMuted(session) }
+            }
+                .disabled(Workspace.shared.selectedSession == nil)
             Button("Restart Session") {
                 if let session = Workspace.shared.selectedSession { Workspace.shared.requestRestart(session) }
             }

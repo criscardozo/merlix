@@ -42,6 +42,10 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    func remove(sessionID: UUID) {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [sessionID.uuidString])
+    }
+
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse

@@ -86,8 +86,9 @@ final class Workspace {
         }.map(\.element)
     }
 
+    /// What the Dock badge shows; muted sessions do not count.
     var needsYouCount: Int {
-        sessions.filter { $0.status == .needsYou }.count
+        sessions.filter { $0.status == .needsYou && !$0.muted }.count
     }
 
     // MARK: Projects
@@ -338,11 +339,18 @@ final class Workspace {
     func selectNextNeedingAttention() {
         let ordered = orderedSessions
         let start = ordered.firstIndex { $0.id == selectedSessionID }.map { $0 + 1 } ?? 0
-        let candidates = (ordered[start...] + ordered[..<start]).filter { $0.id != selectedSessionID }
+        let candidates = (ordered[start...] + ordered[..<start]).filter { $0.id != selectedSessionID && !$0.muted }
         guard let next = candidates.first(where: { $0.status == .needsYou })
             ?? candidates.first(where: { $0.status == .done && $0.unread })
         else { return NSSound.beep() }
         select(next.id)
+    }
+
+    func toggleMuted(_ session: Session) {
+        session.muted.toggle()
+        if session.muted { Notifier.shared.remove(sessionID: session.id) }
+        updateBadge()
+        save()
     }
 
     /// Keeps a session bold in the sidebar until it is selected again.
@@ -671,7 +679,7 @@ final class Workspace {
             // Hooks already report permission prompts and questions, with more detail.
             guard let session, !session.hooksActive else { return }
             set(session, to: .needsYou)
-            if !isVisible(session) {
+            if !isVisible(session), !session.muted {
                 Notifier.shared.post(title: title.isEmpty ? session.displayName : title, body: body, sessionID: session.id)
             }
         case .bell:
@@ -888,7 +896,7 @@ final class Workspace {
     private func needsYou(_ session: Session, subtitle: String, body: String) {
         let wasWaiting = session.status == .needsYou
         set(session, to: .needsYou)
-        if !wasWaiting, !isVisible(session) {
+        if !wasWaiting, !isVisible(session), !session.muted {
             let title = project(for: session)?.name ?? session.displayName
             Notifier.shared.post(title: title, subtitle: subtitle, body: body, sessionID: session.id)
         }
@@ -937,6 +945,7 @@ final class Workspace {
             var claudeSessionID: String?
             var transcriptPath: String?
             var claudeDirectory: String?
+            var muted: Bool?
         }
 
         var projects: [Project]
@@ -986,14 +995,15 @@ final class Workspace {
             id: record.id, projectID: record.projectID, name: record.name, command: record.command,
             lastActivity: record.lastActivity ?? .now,
             claudeSessionID: record.claudeSessionID, transcriptPath: record.transcriptPath,
-            claudeDirectory: record.claudeDirectory)
+            claudeDirectory: record.claudeDirectory, muted: record.muted ?? false)
     }
 
     private func record(of session: Session) -> Snapshot.SessionRecord {
         .init(
             id: session.id, projectID: session.projectID, name: session.name, command: session.command,
             lastActivity: session.lastActivity, claudeSessionID: session.claudeSessionID,
-            transcriptPath: session.transcriptPath, claudeDirectory: session.claudeDirectory)
+            transcriptPath: session.transcriptPath, claudeDirectory: session.claudeDirectory,
+            muted: session.muted ? true : nil)
     }
 
     static let startAllAtLaunchKey = "startAllSessionsAtLaunch"

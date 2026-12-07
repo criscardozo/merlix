@@ -215,6 +215,7 @@ struct SidebarView: View {
             renaming = session
         }
         Button(session.unread ? "Mark as Read" : "Mark as Unread") { workspace.toggleUnread(session) }
+        Button(session.muted ? "Unmute" : "Mute") { workspace.toggleMuted(session) }
         Button("Restart Session") { workspace.requestRestart(session) }
         Divider()
         Button("Close Session", role: .destructive) {
@@ -250,6 +251,7 @@ struct SidebarView: View {
                 renaming = session
             }
             Button(session.unread ? "Mark as Read" : "Mark as Unread") { workspace.toggleUnread(session) }
+            Button(session.muted ? "Unmute" : "Mute") { workspace.toggleMuted(session) }
         }
         Divider()
         Button("Remove Project", role: .destructive) { workspace.removeProject(project) }
@@ -376,7 +378,7 @@ private struct GroupHeader<Menu: View>: View {
     @State private var hovering = false
 
     var body: some View {
-        let needsYou = projects.flatMap { workspace.sessions(in: $0) }.filter { $0.status == .needsYou }.count
+        let needsYou = projects.flatMap { workspace.sessions(in: $0) }.filter { $0.status == .needsYou && !$0.muted }.count
         HStack(spacing: 4) {
             Text(title)
                 .foregroundStyle(.secondary)
@@ -447,6 +449,7 @@ private struct ProjectRow<Menu: View>: View {
                 .fontWeight(session?.unread == true ? .semibold : .regular)
                 .lineLimit(1)
                 .truncationMode(.tail)
+            if session?.muted == true { MutedMark() }
             Spacer(minLength: 4)
             // Only working, done and needs-you show; "…" takes the spot on hover.
             ZStack {
