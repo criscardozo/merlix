@@ -137,6 +137,7 @@ private struct DetailCard: View {
                 if let session = workspace.selectedSession, root.flatMap(files.activeFile(in:)) == nil {
                     PaneControls(session: session)
                 }
+                if workspace.relaunchArmed { RelaunchIndicator() }
                 CaptureButton()
                 FilesToggle()
                     .padding(.trailing, 10)
@@ -362,7 +363,27 @@ struct AddMenuItems: View {
     }
 }
 
-/// Shows or hides the files panel on the right.
+/// Shows that Merlix restarts once no session is working; a click cancels it.
+private struct RelaunchIndicator: View {
+    @Environment(Workspace.self) private var workspace
+
+    var body: some View {
+        Button {
+            workspace.toggleRelaunchWhenIdle()
+        } label: {
+            Label("Restarts when idle", systemImage: "arrow.trianglehead.2.clockwise")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.tint)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(.tint.opacity(0.12)))
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, 6)
+        .help("Merlix restarts as soon as no session is working. Click to cancel.")
+    }
+}
+
 /// Captures a region or window and pastes it into the selected session.
 struct CaptureButton: View {
     @Environment(Workspace.self) private var workspace
@@ -384,6 +405,7 @@ struct CaptureButton: View {
     }
 }
 
+/// Shows or hides the files panel on the right.
 struct FilesToggle: View {
     @AppStorage("filesVisible", store: .merlix) private var filesVisible = false
 

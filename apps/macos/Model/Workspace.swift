@@ -60,6 +60,37 @@ final class Workspace {
         banners.removeAll { $0.id == id }
     }
 
+    /// Restart Merlix When Idle is armed: Merlix restarts once no session is working.
+    private(set) var relaunchArmed = false
+    /// Quitting to restart: no countdown, and the helper starts on the way out.
+    @ObservationIgnored private(set) var relaunching = false
+
+    /// Arms Restart Merlix When Idle, or cancels it. With nothing working it restarts at once.
+    func toggleRelaunchWhenIdle() {
+        relaunchArmed.toggle()
+        relaunchIfIdle()
+    }
+
+    private func relaunchIfIdle() {
+        guard relaunchArmed, !relaunching, !sessions.contains(where: { $0.status == .working }) else { return }
+        relaunching = true
+        // After the menu or palette that armed it has closed.
+        DispatchQueue.main.async { NSApp.terminate(nil) }
+    }
+
+    /// The quit was cancelled (unsaved files): stay, and stop waiting.
+    func relaunchCancelled() {
+        relaunching = false
+        relaunchArmed = false
+    }
+
+    /// On the way out: remember which sessions ran, so they start again, and start the helper.
+    func prepareRelaunch() {
+        let running = sessions.filter { $0.paneHost != nil }.map(\.id.uuidString)
+        UserDefaults.merlix.set(running, forKey: Relaunch.sessionsKey)
+        Relaunch.startHelper()
+    }
+
     /// Asks the window for a new group's name; moves `project` into it when set.
     var newGroupPrompt: NewGroupPrompt?
     /// Bumped to ask the window to open Settings, which only SwiftUI can do.
@@ -424,6 +455,7 @@ final class Workspace {
         }
         updateBadge()
         save()
+        relaunchIfIdle()
     }
 
     func requestClose(_ session: Session, processAlive: Bool) {
@@ -1029,6 +1061,7 @@ final class Workspace {
         updateBadge()
         banners.removeAll { $0.sessionID == session.id }
         announce(session)
+        relaunchIfIdle()
     }
 
     /// The sound and notification Settings › Alerts sets for the state a session just entered.
@@ -1113,7 +1146,12 @@ final class Workspace {
             guard projects.contains(where: { $0.id == record.projectID }) else { return nil }
             return Self.session(from: record)
         }
-        for session in orderedSessions where startsAtLaunch(session) { start(session) }
+        // Sessions that ran before Restart Merlix When Idle start again, so Claude resumes.
+        let resumed = Set(UserDefaults.merlix.stringArray(forKey: Relaunch.sessionsKey) ?? [])
+        UserDefaults.merlix.removeObject(forKey: Relaunch.sessionsKey)
+        for session in orderedSessions where startsAtLaunch(session) || resumed.contains(session.id.uuidString) {
+            start(session)
+        }
         select(snapshot.selectedSessionID ?? orderedSessions.first?.id)
     }
 

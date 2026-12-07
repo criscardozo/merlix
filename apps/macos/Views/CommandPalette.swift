@@ -166,6 +166,9 @@ struct CommandPalette: View {
         }
         items += [
             Item(id: "restart-all", title: "Restart All Sessions…") { workspace.restartRunningSessions() },
+            Item(id: "relaunch", title: workspace.relaunchArmed ? "Cancel Restart When Idle" : "Restart Merlix When Idle") {
+                workspace.toggleRelaunchWhenIdle()
+            },
             Item(id: "reload", title: "Reload Terminal Settings", detail: "⇧⌘,") {
                 GhosttyRuntime.shared.reloadConfig()
             },

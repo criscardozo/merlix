@@ -73,6 +73,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let reply = terminateReply()
+        if reply == .terminateCancel, Workspace.shared.relaunching { Workspace.shared.relaunchCancelled() }
+        return reply
+    }
+
+    private func terminateReply() -> NSApplication.TerminateReply {
         let unsaved = ProjectFiles.shared.unsavedFiles
         if !unsaved.isEmpty {
             let alert = NSAlert()
@@ -92,11 +98,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 break
             }
         }
-        guard GhosttyRuntime.shared.needsConfirmQuit else { return .terminateNow }
+        // Restarting when idle was asked for; nothing is working by then.
+        guard GhosttyRuntime.shared.needsConfirmQuit, !Workspace.shared.relaunching else { return .terminateNow }
         return QuitCountdown().run() ? .terminateNow : .terminateCancel
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        if Workspace.shared.relaunching { Workspace.shared.prepareRelaunch() }
         Workspace.shared.save()
         ClaudeHooks.shared.removeSettings()
     }
@@ -192,6 +200,9 @@ struct MerlixCommands: Commands {
                 if let session = Workspace.shared.selectedSession { Workspace.shared.requestRestart(session) }
             }
             Button("Restart All Sessions…") { Workspace.shared.restartRunningSessions() }
+            Toggle("Restart Merlix When Idle", isOn: Binding(
+                get: { Workspace.shared.relaunchArmed },
+                set: { _ in Workspace.shared.toggleRelaunchWhenIdle() }))
             Divider()
             ForEach(1...9, id: \.self) { index in
                 Button("Session \(index)") { Workspace.shared.selectSession(at: index) }
