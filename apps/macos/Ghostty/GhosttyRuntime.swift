@@ -86,6 +86,7 @@ nonisolated private enum RuntimeAction: Sendable {
     case toggleFullScreen
     case secureInput(Bool?)
     case background(TerminalBackground)
+    case undo
     case acknowledge
 }
 
@@ -101,6 +102,9 @@ final class GhosttyRuntime {
 
     /// Receives every surface event, with the surface it came from when there is one.
     @ObservationIgnored var eventHandler: ((TerminalEvent, TerminalSurfaceView?) -> Void)?
+    /// Ghostty's undo (⇧⌘T, ⌘Z): true when something closed came back. False
+    /// lets the key through to the terminal, since the binding is performable.
+    @ObservationIgnored var undoHandler: (() -> Bool)?
 
     private(set) var background = TerminalBackground(red: 0.12, green: 0.12, blue: 0.12, opacity: 1)
 
@@ -379,6 +383,8 @@ final class GhosttyRuntime {
             default: nil
             }
             decoded = .secureInput(on)
+        case GHOSTTY_ACTION_UNDO:
+            decoded = .undo
         case GHOSTTY_ACTION_TOGGLE_COMMAND_PALETTE:
             decoded = .surface(.commandPalette)
         case GHOSTTY_ACTION_START_SEARCH:
@@ -483,6 +489,8 @@ final class GhosttyRuntime {
         case .secureInput(let on):
             guard let view else { return false }
             SecureInput.shared.set(on, for: view)
+        case .undo:
+            return undoHandler?() ?? false
         case .acknowledge:
             break
         }

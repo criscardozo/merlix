@@ -46,6 +46,9 @@ final class Workspace {
         ClaudeHooks.shared.onEvent = { [weak self] event in
             self?.handle(event)
         }
+        GhosttyRuntime.shared.undoHandler = { [weak self] in
+            self?.reopenClosed() ?? false
+        }
     }
 
     var selectedSession: Session? {
@@ -267,7 +270,7 @@ final class Workspace {
     }
 
     func removeProject(_ project: Project) {
-        for session in sessions(in: project) { close(session) }
+        for session in sessions(in: project) { close(session, undoable: false) }
         projects.removeAll { $0.id == project.id }
         save()
     }
@@ -325,7 +328,10 @@ final class Workspace {
         save()
     }
 
-    func close(_ session: Session) {
+    func close(_ session: Session, undoable: Bool = true) {
+        if undoable, let index = sessions.firstIndex(where: { $0.id == session.id }) {
+            remember(.session(record(of: session), index: index))
+        }
         for surface in session.allSurfaces { surface.destroy() }
         session.paneHost?.removeFromSuperview()
         session.paneHost = nil
@@ -441,15 +447,15 @@ final class Workspace {
         split(surface, in: session, direction: direction)
     }
 
-    /// A shell beside `surface`, in the folder that terminal is in.
-    func split(_ surface: TerminalSurfaceView, in session: Session, direction: SplitDirection) {
+    /// A shell beside `surface`, in `directory` or else the folder that terminal is in.
+    func split(_ surface: TerminalSurfaceView, in session: Session, direction: SplitDirection, directory: String? = nil) {
         guard let host = session.paneHost, let project = project(for: session) else { return }
-        let directory = surface === session.surfaceView ? session.pwd : nil
         let pane = TerminalSurfaceView(
             sessionID: session.id,
-            workingDirectory: directory ?? project.path,
+            workingDirectory: directory ?? surface.pwd ?? project.path,
             initialInput: nil,
             environment: ClaudeHooks.shared.environment(for: session.id))
+        session.focusedSurface = pane
         host.split(surface, adding: pane, direction: direction)
         pane.window?.makeFirstResponder(pane)
     }
@@ -469,6 +475,10 @@ final class Workspace {
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
+        if let place = host.position(of: surface) {
+            let directory = surface.pwd ?? project(for: session)?.path ?? NSHomeDirectory()
+            remember(.pane(ClosedPane(sessionID: session.id, directory: directory, anchor: place.anchor, direction: place.direction)))
+        }
         let next = host.neighbour(of: surface, toward: .previous)
         let hadFocus = session.focusedSurface === surface
         host.remove(surface)
@@ -478,6 +488,65 @@ final class Workspace {
         let focus = next ?? session.surfaceView
         session.focusedSurface = focus
         if let focus { focus.window?.makeFirstResponder(focus) }
+    }
+
+    // MARK: Undo close
+
+    private enum Closed {
+        case session(Snapshot.SessionRecord, index: Int)
+        case pane(ClosedPane)
+    }
+
+    private struct ClosedPane {
+        let sessionID: UUID
+        let directory: String
+        weak var anchor: TerminalSurfaceView?
+        let direction: SplitDirection
+    }
+
+    /// Closed sessions and panes, newest last. A session comes back from its
+    /// record (Claude resumes its conversation), a pane as a new shell in its folder.
+    private var closed: [(item: Closed, at: Date)] = []
+    private static let reopenLimit: TimeInterval = 120
+
+    private func remember(_ item: Closed) {
+        closed.removeAll { Date.now.timeIntervalSince($0.at) > Self.reopenLimit }
+        closed.append((item, .now))
+        if closed.count > 20 { closed.removeFirst() }
+    }
+
+    /// For the menu; whether it is still in time is checked when chosen.
+    var reopenTitle: String? {
+        switch closed.last?.item {
+        case .session: "Undo Close Session"
+        case .pane: "Undo Close Pane"
+        case nil: nil
+        }
+    }
+
+    /// Brings back the last session or pane closed in the last two minutes.
+    @discardableResult
+    func reopenClosed() -> Bool {
+        closed.removeAll { Date.now.timeIntervalSince($0.at) > Self.reopenLimit }
+        while let last = closed.popLast() {
+            switch last.item {
+            case .session(let record, let index):
+                guard projects.contains(where: { $0.id == record.projectID }),
+                      !sessions.contains(where: { $0.id == record.id }) else { continue }
+                let session = Self.session(from: record)
+                sessions.insert(session, at: min(index, sessions.count))
+                select(session.id)
+                return true
+            case .pane(let pane):
+                guard let session = sessions.first(where: { $0.id == pane.sessionID }), let host = session.paneHost else { continue }
+                let anchor = pane.anchor.flatMap { host.surfaces.contains($0) ? $0 : nil }
+                guard let target = anchor ?? session.activeSurface else { continue }
+                if selectedSessionID != session.id { select(session.id) }
+                split(target, in: session, direction: anchor == nil ? .right : pane.direction, directory: pane.directory)
+                return true
+            }
+        }
+        return false
     }
 
     // MARK: Terminal events
@@ -508,6 +577,7 @@ final class Workspace {
                 followHandStartedClaude(in: session, title: title)
             }
         case .pwd(let pwd):
+            view?.pwd = pwd
             if let session, view === session.surfaceView { session.pwd = pwd }
         case .progress(let progress):
             guard let session else { return }
@@ -817,14 +887,25 @@ final class Workspace {
         groups = snapshot.groups ?? []
         sessions = snapshot.sessions.compactMap { record in
             guard projects.contains(where: { $0.id == record.projectID }) else { return nil }
-            return Session(
-                id: record.id, projectID: record.projectID, name: record.name, command: record.command,
-                lastActivity: record.lastActivity ?? .now,
-                claudeSessionID: record.claudeSessionID, transcriptPath: record.transcriptPath,
-                claudeDirectory: record.claudeDirectory)
+            return Self.session(from: record)
         }
         for session in orderedSessions where startsAtLaunch(session) { start(session) }
         select(snapshot.selectedSessionID ?? orderedSessions.first?.id)
+    }
+
+    private static func session(from record: Snapshot.SessionRecord) -> Session {
+        Session(
+            id: record.id, projectID: record.projectID, name: record.name, command: record.command,
+            lastActivity: record.lastActivity ?? .now,
+            claudeSessionID: record.claudeSessionID, transcriptPath: record.transcriptPath,
+            claudeDirectory: record.claudeDirectory)
+    }
+
+    private func record(of session: Session) -> Snapshot.SessionRecord {
+        .init(
+            id: session.id, projectID: session.projectID, name: session.name, command: session.command,
+            lastActivity: session.lastActivity, claudeSessionID: session.claudeSessionID,
+            transcriptPath: session.transcriptPath, claudeDirectory: session.claudeDirectory)
     }
 
     static let startAllAtLaunchKey = "startAllSessionsAtLaunch"
@@ -844,12 +925,7 @@ final class Workspace {
         let snapshot = Snapshot(
             projects: projects,
             groups: groups,
-            sessions: orderedSessions.map {
-                .init(
-                    id: $0.id, projectID: $0.projectID, name: $0.name, command: $0.command,
-                    lastActivity: $0.lastActivity, claudeSessionID: $0.claudeSessionID, transcriptPath: $0.transcriptPath,
-                    claudeDirectory: $0.claudeDirectory)
-            },
+            sessions: orderedSessions.map(record(of:)),
             selectedSessionID: selectedSessionID)
         do {
             let url = Self.storeURL

@@ -12,12 +12,25 @@ final class PaneHost: NSView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     /// Every surface, in reading order: left to right, top to bottom.
-    var surfaces: [TerminalSurfaceView] {
-        func collect(_ view: NSView) -> [TerminalSurfaceView] {
-            if let surface = view as? TerminalSurfaceView { return [surface] }
-            return view.subviews.flatMap(collect)
-        }
-        return collect(self)
+    var surfaces: [TerminalSurfaceView] { Self.leaves(of: self) }
+
+    private static func leaves(of view: NSView) -> [TerminalSurfaceView] {
+        if let surface = view as? TerminalSurfaceView { return [surface] }
+        return view.subviews.flatMap(leaves)
+    }
+
+    /// The pane beside `surface` and which side of it `surface` is on, so a
+    /// closed pane can come back in the same place.
+    func position(of surface: TerminalSurfaceView) -> (anchor: TerminalSurfaceView, direction: SplitDirection)? {
+        guard let split = surface.superview as? NSSplitView,
+              let index = split.arrangedSubviews.firstIndex(of: surface) else { return nil }
+        let first = index == 0
+        let siblingIndex = first ? index + 1 : index - 1
+        guard split.arrangedSubviews.indices.contains(siblingIndex) else { return nil }
+        let leaves = Self.leaves(of: split.arrangedSubviews[siblingIndex])
+        guard let anchor = first ? leaves.first : leaves.last else { return nil }
+        let direction: SplitDirection = split.isVertical ? (first ? .left : .right) : (first ? .up : .down)
+        return (anchor, direction)
     }
 
     func split(_ target: TerminalSurfaceView, adding surface: TerminalSurfaceView, direction: SplitDirection) {

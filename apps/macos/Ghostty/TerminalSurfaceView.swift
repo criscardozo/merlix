@@ -12,6 +12,8 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
     nonisolated(unsafe) private(set) var surface: ghostty_surface_t?
 
     var cellSize: CGSize = .zero
+    /// The shell's folder, as last reported (OSC 7).
+    var pwd: String?
     private var focused = false
     private var markedText = NSMutableAttributedString()
     private var keyTextAccumulator: [String]?

@@ -132,6 +132,11 @@ struct MerlixCommands: Commands {
                 .keyboardShortcut("n")
             Button("New Shell") { Workspace.shared.addSessionItem(command: "") }
                 .keyboardShortcut("n", modifiers: [.command, .option])
+            Button(Workspace.shared.reopenTitle ?? "Undo Close Session") {
+                if !Workspace.shared.reopenClosed() { NSSound.beep() }
+            }
+                .keyboardShortcut("t", modifiers: [.command, .shift])
+                .disabled(Workspace.shared.reopenTitle == nil)
             Divider()
             Button("Add Project…") { Workspace.shared.addProjectWithPanel() }
                 .keyboardShortcut("o", modifiers: [.command, .shift])

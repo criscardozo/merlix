@@ -112,6 +112,11 @@ struct CommandPalette: View {
                 sidebarVisible.toggle()
             },
         ]
+        if let title = workspace.reopenTitle {
+            items.append(Item(id: "reopen", title: title, detail: "⇧⌘T") {
+                if !workspace.reopenClosed() { NSSound.beep() }
+            })
+        }
         if let selected {
             items += [
                 Item(id: "find", title: "Find…", detail: "⌘F") { selected.activeSurface?.performBinding("start_search") },
