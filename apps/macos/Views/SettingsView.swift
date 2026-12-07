@@ -133,6 +133,8 @@ private struct TerminalPane: View {
     @AppStorage(TerminalSettings.fontSizeKey, store: .merlix) private var fontSize = 0.0
     /// The theme pickers write their own preferences; a change to the lines reloads.
     @State private var appliedLines = TerminalSettings.configLines
+    @State private var themeQuery = ""
+    @Environment(\.colorScheme) private var colorScheme
 
     private let monospaced = TerminalSettings.installedMonospacedFamilies()
     private let ghosttyFont = TerminalSettings.ghosttyFontFamily()
@@ -176,15 +178,19 @@ private struct TerminalPane: View {
             }
 
             Section {
-                ThemePicker(title: "Light", key: TerminalSettings.lightThemeKey, ghostty: ghosttyTheme.light)
-                ThemePicker(title: "Dark", key: TerminalSettings.darkThemeKey, ghostty: ghosttyTheme.dark)
+                ThemeSearchField(text: $themeQuery)
+                ThemeRow(title: "Light", key: TerminalSettings.lightThemeKey, dark: false, ghostty: ghosttyTheme.light,
+                         query: themeQuery, active: colorScheme == .light)
+                ThemeRow(title: "Dark", key: TerminalSettings.darkThemeKey, dark: true, ghostty: ghosttyTheme.dark,
+                         query: themeQuery, active: colorScheme == .dark)
             } header: {
                 Text("Colours")
             } footer: {
-                Text("macOS switches between them with its appearance. Your own themes, in ~/.config/ghostty/themes, are listed first.")
+                Text("macOS switches between them with its appearance. Your own themes, in ~/.config/ghostty/themes, come first.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }
+            .task { ThemeLibrary.shared.load() }
 
             Section {
                 LabeledContent("More terminal settings") {
@@ -239,50 +245,187 @@ private struct TerminalPane: View {
     }
 }
 
-/// A Ghostty theme for one appearance: Ghostty's own, one of the user's, or
-/// "Other…" for the themes that come with Ghostty.
-private struct ThemePicker: View {
+/// Filters both rows of theme cards.
+private struct ThemeSearchField: View {
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            TextField("Search themes", text: $text)
+                .textFieldStyle(.plain)
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.tertiary)
+                .accessibilityLabel("Clear Search")
+            }
+        }
+    }
+}
+
+/// The themes for one appearance as a strip of cards, Ghostty's own choice first.
+/// Themes are sorted into light and dark by their background; one picked by
+/// hand for the other appearance still shows here.
+private struct ThemeRow: View {
     let title: String
+    let dark: Bool
     let ghostty: String?
+    let query: String
+    /// macOS is in this appearance, so this row's theme is the one on screen.
+    let active: Bool
     @AppStorage private var theme: String
+    private var library = ThemeLibrary.shared
 
-    private let mine = TerminalSettings.userThemes()
-    private let bundled = TerminalSettings.bundledThemes()
-    private static let other = "\u{0}other"
-
-    init(title: String, key: String, ghostty: String?) {
+    init(title: String, key: String, dark: Bool, ghostty: String?, query: String, active: Bool) {
         self.title = title
+        self.dark = dark
         self.ghostty = ghostty
+        self.query = query
+        self.active = active
         _theme = AppStorage(wrappedValue: "", key, store: .merlix)
     }
 
     var body: some View {
-        Picker(title, selection: choice) {
-            Text(ghostty.map { "Same as Ghostty (\($0))" } ?? "Same as Ghostty").tag("")
-            if !mine.isEmpty {
-                Divider()
-                ForEach(mine, id: \.self) { Text($0).tag($0) }
+        let themes = matching
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text(title)
+                if active {
+                    Text("In use")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(.quaternary))
+                }
+                Spacer()
+                Text(theme.isEmpty ? ghostty ?? "Ghostty's default" : theme)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            Divider()
-            Text("Other…").tag(Self.other)
-        }
-        if choice.wrappedValue == Self.other {
-            Picker("\(title) theme", selection: $theme) {
-                ForEach(bundled, id: \.self) { Text($0).tag($0) }
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        if showsGhostty {
+                            ThemeCard(
+                                preview: library.theme(named: ghostty), title: "Same as Ghostty",
+                                help: ghostty.map { "Same as Ghostty (\($0))" } ?? "Same as Ghostty",
+                                selected: theme.isEmpty
+                            ) { theme = "" }
+                                .id("")
+                        }
+                        ForEach(themes) { preview in
+                            ThemeCard(preview: preview, title: preview.name, help: preview.name, selected: theme == preview.name) {
+                                theme = preview.name
+                            }
+                        }
+                        if !library.loaded {
+                            ProgressView()
+                                .controlSize(.small)
+                                .frame(height: ThemeCard.swatchSize.height)
+                        } else if themes.isEmpty, !showsGhostty {
+                            Text("No themes match")
+                                .foregroundStyle(.secondary)
+                                .frame(height: ThemeCard.swatchSize.height)
+                        }
+                    }
+                    .padding(.top, 3)
+                    // Room for the scroller, so it never covers the names.
+                    .padding(.bottom, 14)
+                    .padding(.horizontal, 2)
+                }
+                .scrollIndicators(.automatic)
+                .frame(height: ThemeCard.swatchSize.height + 42)
+                .onChange(of: library.loaded, initial: true) {
+                    if library.loaded { proxy.scrollTo(theme, anchor: .center) }
+                }
             }
         }
+        .padding(.vertical, 2)
     }
 
-    private var choice: Binding<String> {
-        Binding(
-            get: { theme.isEmpty || mine.contains(theme) ? theme : Self.other },
-            set: { value in
-                if value == Self.other {
-                    if theme.isEmpty || mine.contains(theme) { theme = bundled.first ?? "" }
-                } else {
-                    theme = value
+    private var showsGhostty: Bool {
+        query.isEmpty || "same as ghostty".localizedStandardContains(query)
+            || ghostty?.localizedStandardContains(query) == true
+    }
+
+    private var matching: [ThemePreview] {
+        library.themes.filter { preview in
+            (preview.isDark == dark || preview.name == theme)
+                && (query.isEmpty || preview.name.localizedStandardContains(query))
+        }
+    }
+}
+
+/// A theme drawn small: its background, text and cursor, and its colours as dots.
+private struct ThemeCard: View {
+    let preview: ThemePreview?
+    let title: String
+    let help: String
+    let selected: Bool
+    let action: () -> Void
+
+    static let swatchSize = CGSize(width: 112, height: 64)
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 5) {
+                ThemeSwatch(preview: preview)
+                    .frame(width: Self.swatchSize.width, height: Self.swatchSize.height)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.12), lineWidth: selected ? 2.5 : 1))
+                Text(title)
+                    .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? .primary : .secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(width: Self.swatchSize.width, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .help(help)
+        .accessibilityLabel(help)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+struct ThemeSwatch: View {
+    let preview: ThemePreview?
+
+    var body: some View {
+        let theme = preview ?? ThemePreview(name: "", isUser: false, text: "")
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .fill(theme.background.color)
+            .overlay(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 2) {
+                        Text("Aa")
+                            .font(.system(size: 15, weight: .medium, design: .monospaced))
+                            .foregroundStyle(theme.foreground.color)
+                        Rectangle()
+                            .fill(theme.cursorColor.color)
+                            .frame(width: 8, height: 16)
+                    }
+                    HStack(spacing: 4) {
+                        ForEach(1..<7) { index in
+                            Circle()
+                                .fill(theme.color(index).color)
+                                .frame(width: 8, height: 8)
+                        }
+                    }
                 }
-            })
+                .padding(.horizontal, 10)
+                .padding(.vertical, 9)
+            }
     }
 }
 
@@ -656,18 +799,17 @@ enum TerminalSettings {
         }.last
     }
 
-    /// Themes in ~/.config/ghostty/themes, where Ghostty looks for the user's own.
-    static func userThemes() -> [String] {
-        themes(in: xdgConfig.appending(path: "ghostty/themes", directoryHint: .isDirectory))
+    /// ~/.config/ghostty/themes, where Ghostty looks for the user's own themes.
+    static var userThemesFolder: URL? {
+        xdgConfig.appending(path: "ghostty/themes", directoryHint: .isDirectory)
     }
 
     /// The themes that come with Ghostty, in the app's resources.
-    static func bundledThemes() -> [String] {
-        guard let resources = Bundle.main.resourceURL else { return [] }
-        return themes(in: resources.appending(path: "ghostty/themes", directoryHint: .isDirectory))
+    static var bundledThemesFolder: URL? {
+        Bundle.main.resourceURL?.appending(path: "ghostty/themes", directoryHint: .isDirectory)
     }
 
-    private static func themes(in folder: URL) -> [String] {
+    nonisolated static func themes(in folder: URL) -> [String] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.resolvingSymlinksInPath().path)) ?? []
         return names.filter { !$0.hasPrefix(".") }.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
