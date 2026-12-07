@@ -220,6 +220,7 @@ private struct CardHeader: View {
                     Text(session.displayName)
                         .lineLimit(1)
                 }
+                ProgramMark(session: session, size: 10)
                 Text(project.displayPath)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

@@ -13,6 +13,7 @@ struct SessionRow: View {
                         .fontWeight(session.unread ? .semibold : .regular)
                         .lineLimit(1)
                         .truncationMode(.tail)
+                    ProgramMark(session: session)
                     if session.muted { MutedMark() }
                 }
                 StatusLine(session: session, animated: true)
@@ -66,6 +67,29 @@ struct StatusLine: View {
             .font(.system(size: 11))
             .help([session.statusKind, session.statusMessage].compactMap { $0 }.joined(separator: "\n"))
         }
+    }
+}
+
+/// What a session runs, small beside its name: an asterisk for Claude Code,
+/// a prompt for a plain shell.
+struct ProgramMark: View {
+    let session: Session
+    var size: CGFloat = 9
+
+    var body: some View {
+        let claude = session.runsClaude
+        Group {
+            if claude {
+                Image(systemName: "asterisk")
+                    .font(.system(size: size, weight: .bold))
+            } else {
+                Text(">_")
+                    .font(.system(size: size, weight: .bold, design: .monospaced))
+            }
+        }
+        .foregroundStyle(.tertiary)
+        .help(claude ? "Claude Code" : "Shell")
+        .accessibilityLabel(claude ? "Claude Code" : "Shell")
     }
 }
 

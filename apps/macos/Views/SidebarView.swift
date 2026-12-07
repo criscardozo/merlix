@@ -452,6 +452,7 @@ private struct ProjectRow<Menu: View>: View {
                         .fontWeight(session?.unread == true ? .semibold : .regular)
                         .lineLimit(1)
                         .truncationMode(.tail)
+                    if let session { ProgramMark(session: session) }
                     if session?.muted == true { MutedMark() }
                 }
                 if let session { StatusLine(session: session, animated: true) }

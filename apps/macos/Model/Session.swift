@@ -132,6 +132,10 @@ final class Session: Identifiable {
 
     var isClaude: Bool { command == "claude" }
 
+    /// Claude Code is what runs here: the session's command, or a claude typed
+    /// by hand in a shell, told apart by its title.
+    var runsClaude: Bool { isClaude || title.map(Self.isClaudeTitle) == true }
+
     /// What to type into the shell. Claude gets Merlix's hook settings and a
     /// conversation id chosen up front (`claudeSessionID`, set by Workspace.start):
     /// resumed when its transcript exists, otherwise started under that id.
