@@ -50,15 +50,21 @@ It is named after Merlí, a black cat.
 - **Projects and groups.** Groups are collapsible labels; projects and groups reorder by
   drag and drop. Icons come from the project folder (`icon.png`, favicons, an Xcode app
   icon), its GitHub owner, or an initial.
-- **Layouts.** A sidebar, tabs across the title bar, or a single focused session.
+- **Layouts.** A sidebar, tabs across the title bar, or a single focused session. Swipe
+  sideways with two fingers over the sidebar or the bar above the terminal to hide or show
+  the sidebar. Its text size is adjustable (Settings › General). Each row and the card
+  header show what the session runs: an asterisk for Claude Code, a prompt for a shell.
 - **Screen capture.** The camera button above the terminal captures a region, or a window
   after pressing Space, and pastes it into the session, where Claude attaches the image.
   Merlix hides while you pick. Needs Screen Recording permission (Settings › Permissions).
 - **Panes.** Split right (⌘D), down (⇧⌘D) or across the longer side (⌥⇧⌘D), zoom one
-  pane to fill the card (⇧⌘↩), or use the faint buttons in the card header. Panes balance
+  pane to fill the card (⇧⌘↩, or pinch out on it), or use the faint buttons in the card header. Panes balance
   themselves as they open and close, but dividers you drag stay put. The active pane has a
   thin accent edge and the others dim (Settings › General). Splits, their sizes and each
   pane's folder come back when you reopen Merlix or restart a session.
+- **Themes at a glance.** Settings › Terminal shows every Ghostty theme as a small card
+  (background, text, cursor and colours), in a light and a dark row with a search field,
+  and a preview of the terminal in the chosen font, size and colours.
 - **Terminal comforts.** Find (⌘F), go to a session (⌘P), a command palette (⇧⌘P, with ⌃J/⌃K or ⌃N/⌃P to move), file drop,
   secure input at password prompts, and Look Up.
 - **Files.** A panel with the project's files (⌥⌘B), kept current as Claude changes them,
@@ -112,7 +118,7 @@ it until the submodule changes.
 
 ## Customising
 
-- **Settings (⌘,):** layout, panes (balancing, outline, dimming), terminal font, size and light and dark themes, alerts per state
+- **Settings (⌘,):** layout, sidebar text size, panes (balancing, outline, dimming), trackpad gestures, terminal font, size and light and dark themes, alerts per state
   (indicator, notification, Dock badge, sound, in-app banners, motion), permissions and
   Claude Code hooks.
 - **Start at launch:** sessions start the first time you open them. Settings › General can
