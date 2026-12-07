@@ -61,6 +61,7 @@ struct RootView: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: sidebarVisible)
+        .overlay { BannerLayer() }
         .overlay(alignment: .top) { PaletteLayer() }
         .background { WindowTint() }
         .ignoresSafeArea()

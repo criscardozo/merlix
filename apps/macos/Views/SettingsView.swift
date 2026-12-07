@@ -268,6 +268,8 @@ private struct ThemePicker: View {
 private struct AlertsPane: View {
     @AppStorage(AlertSound.volumeKey, store: .merlix) private var volume = 0.6
     @AppStorage(AlertSound.unseenOnlyKey, store: .merlix) private var unseenOnly = true
+    @AppStorage(BannerPosition.enabledKey, store: .merlix) private var banners = true
+    @AppStorage(BannerPosition.key, store: .merlix) private var bannerPosition = BannerPosition.topTrailing.rawValue
 
     var body: some View {
         Form {
@@ -321,6 +323,20 @@ private struct AlertsPane: View {
                     .frame(maxWidth: 260)
                 }
                 Toggle("Only for sessions you are not looking at", isOn: $unseenOnly)
+            }
+
+            Section {
+                Toggle("Show notifications inside the window while Merlix is in front", isOn: $banners)
+                Picker("Position", selection: $bannerPosition) {
+                    ForEach(BannerPosition.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                .disabled(!banners)
+            } header: {
+                Text("In-app notifications")
+            } footer: {
+                Text("For the states with Notification ticked, a small banner instead of a macOS notification. Click it to go to the session.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
             }
         }
         .formStyle(.grouped)

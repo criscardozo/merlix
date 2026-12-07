@@ -34,6 +34,32 @@ final class Workspace {
             DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
         }
     }
+    /// In-app notifications, newest last.
+    private(set) var banners: [Banner] = []
+
+    struct Banner: Identifiable {
+        let id = UUID()
+        let sessionID: UUID
+        let status: SessionStatus
+        let title: String
+        let subtitle: String
+        let body: String
+    }
+
+    func showBanner(_ banner: Banner) {
+        banners.removeAll { $0.sessionID == banner.sessionID }
+        banners.append(banner)
+        if banners.count > 3 { banners.removeFirst() }
+        Task {
+            try? await Task.sleep(for: .seconds(8))
+            dismissBanner(banner.id)
+        }
+    }
+
+    func dismissBanner(_ id: UUID) {
+        banners.removeAll { $0.id == id }
+    }
+
     /// Asks the window for a new group's name; moves `project` into it when set.
     var newGroupPrompt: NewGroupPrompt?
     /// Bumped to ask the window to open Settings, which only SwiftUI can do.
@@ -321,6 +347,7 @@ final class Workspace {
             start(session)
             session.unread = false
             visit(session.id, session.activeSurface)
+            banners.removeAll { $0.sessionID == session.id }
         }
         updateBadge()
         for session in sessions {
@@ -385,6 +412,7 @@ final class Workspace {
         let ordered = orderedSessions
         let position = ordered.firstIndex { $0.id == session.id }
         sessions.removeAll { $0.id == session.id }
+        banners.removeAll { $0.sessionID == session.id }
         if selectedSessionID == session.id {
             let remaining = orderedSessions
             let next = position.flatMap { remaining.indices.contains($0) ? remaining[$0] : remaining.last }
@@ -946,6 +974,7 @@ final class Workspace {
             session.unread = !isVisible(session)
         }
         updateBadge()
+        banners.removeAll { $0.sessionID == session.id }
         announce(session)
     }
 
@@ -958,8 +987,13 @@ final class Workspace {
         }
         guard state.notifies, !visible else { return }
         let title = project(for: session)?.name ?? session.displayName
-        Notifier.shared.post(
-            title: title, subtitle: session.statusKind ?? state.summary, body: session.statusMessage ?? "", sessionID: session.id)
+        let subtitle = session.statusKind ?? state.summary
+        let body = session.statusMessage ?? ""
+        if NSApp.isActive, UserDefaults.merlix.bool(forKey: BannerPosition.enabledKey) {
+            showBanner(Banner(sessionID: session.id, status: session.status, title: title, subtitle: subtitle, body: body))
+        } else {
+            Notifier.shared.post(title: title, subtitle: subtitle, body: body, sessionID: session.id)
+        }
     }
 
     private func isVisible(_ session: Session) -> Bool {

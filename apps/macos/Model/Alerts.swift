@@ -50,7 +50,10 @@ enum AlertState: String, CaseIterable, Identifiable {
 
     /// What Merlix did before these settings existed, plus a sound for needs you and errors.
     static func registerDefaults() {
-        var defaults: [String: Any] = [AlertSound.volumeKey: 0.6, AlertSound.unseenOnlyKey: true]
+        var defaults: [String: Any] = [
+            AlertSound.volumeKey: 0.6, AlertSound.unseenOnlyKey: true,
+            BannerPosition.enabledKey: true, BannerPosition.key: BannerPosition.topTrailing.rawValue,
+        ]
         for state in allCases {
             defaults[state.indicatorKey] = true
             defaults[state.notificationKey] = state == .needsYou || state == .error
@@ -63,6 +66,30 @@ enum AlertState: String, CaseIterable, Identifiable {
         }
         UserDefaults.merlix.register(defaults: defaults)
     }
+}
+
+/// Where in the window in-app notifications appear.
+enum BannerPosition: String, CaseIterable, Identifiable {
+    case topLeading, top, topTrailing, bottomLeading, bottom, bottomTrailing
+
+    static let key = "bannerPosition"
+    /// While Merlix is in front, a banner in the window instead of a macOS notification.
+    static let enabledKey = "inAppBanners"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .topLeading: "Top Left"
+        case .top: "Top Centre"
+        case .topTrailing: "Top Right"
+        case .bottomLeading: "Bottom Left"
+        case .bottom: "Bottom Centre"
+        case .bottomTrailing: "Bottom Right"
+        }
+    }
+
+    var isTop: Bool { self == .topLeading || self == .top || self == .topTrailing }
 }
 
 /// The sounds that come with macOS, played at Merlix's own volume.
