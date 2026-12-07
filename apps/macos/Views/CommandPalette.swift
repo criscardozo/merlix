@@ -111,6 +111,8 @@ struct CommandPalette: View {
             Item(id: "sidebar", title: sidebarVisible ? "Hide Sidebar" : "Show Sidebar", detail: "⌃⌘S") {
                 sidebarVisible.toggle()
             },
+            Item(id: "back", title: "Back", detail: "⌥⌘[") { workspace.goBack() },
+            Item(id: "forward", title: "Forward", detail: "⌥⌘]") { workspace.goForward() },
         ]
         if let title = workspace.reopenTitle {
             items.append(Item(id: "reopen", title: title, detail: "⇧⌘T") {

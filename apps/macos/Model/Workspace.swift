@@ -302,6 +302,7 @@ final class Workspace {
         if let session = selectedSession {
             start(session)
             session.unread = false
+            visit(session.id, session.activeSurface)
         }
         for session in sessions {
             for surface in session.allSurfaces { surface.setVisible(session.id == id) }
@@ -490,6 +491,64 @@ final class Workspace {
         if let focus { focus.window?.makeFirstResponder(focus) }
     }
 
+    // MARK: Back and forward
+
+    private struct Visit {
+        let sessionID: UUID
+        weak var surface: TerminalSurfaceView?
+    }
+
+    /// Sessions and panes in the order they were shown, like a browser's history.
+    private var history: [Visit] = []
+    private var historyIndex = -1
+
+    private func visit(_ sessionID: UUID, _ surface: TerminalSurfaceView?) {
+        if history.indices.contains(historyIndex), history[historyIndex].sessionID == sessionID {
+            let current = history[historyIndex].surface
+            // The same place, or the pane it was on has gone: refine it rather than add a step.
+            if current === surface || surface == nil { return }
+            if current == nil {
+                history[historyIndex].surface = surface
+                return
+            }
+        }
+        history.removeSubrange((historyIndex + 1)...)
+        history.append(Visit(sessionID: sessionID, surface: surface))
+        if history.count > 100 { history.removeFirst() }
+        historyIndex = history.count - 1
+    }
+
+    var canGoBack: Bool { destination(-1) != nil }
+    var canGoForward: Bool { destination(1) != nil }
+
+    /// The nearest step that still leads somewhere other than where we are.
+    private func destination(_ step: Int) -> Int? {
+        var index = historyIndex + step
+        while history.indices.contains(index) {
+            let entry = history[index]
+            if let session = sessions.first(where: { $0.id == entry.sessionID }),
+               session.id != selectedSessionID || (entry.surface != nil && entry.surface !== session.activeSurface) {
+                return index
+            }
+            index += step
+        }
+        return nil
+    }
+
+    func goBack() { go(-1) }
+    func goForward() { go(1) }
+
+    private func go(_ step: Int) {
+        guard let index = destination(step),
+              let session = sessions.first(where: { $0.id == history[index].sessionID })
+        else { return NSSound.beep() }
+        historyIndex = index
+        let surface = history[index].surface.flatMap { session.allSurfaces.contains($0) ? $0 : nil }
+        if let surface { session.focusedSurface = surface }
+        select(session.id)
+        if let surface { surface.window?.makeFirstResponder(surface) }
+    }
+
     // MARK: Undo close
 
     private enum Closed {
@@ -598,6 +657,7 @@ final class Workspace {
         case .focused:
             session?.unread = false
             session?.focusedSurface = view
+            if let session, session.id == selectedSessionID { visit(session.id, view) }
         case .openLink(let text):
             openLink(text, from: session)
         case .commandPalette:
