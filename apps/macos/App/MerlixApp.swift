@@ -108,6 +108,9 @@ struct MerlixCommands: Commands {
     @AppStorage("sidebarVisible", store: .merlix) private var sidebarVisible = true
     @AppStorage("filesVisible", store: .merlix) private var filesVisible = false
 
+    // Items whose state depends on the workspace are never disabled: SwiftUI
+    // can leave a command's disabled state stale, and a disabled item also
+    // swallows its shortcut. Their actions beep when there is nothing to do.
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button("About Merlix") { Self.showAbout() }
@@ -136,7 +139,6 @@ struct MerlixCommands: Commands {
                 if !Workspace.shared.reopenClosed() { NSSound.beep() }
             }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
-                .disabled(Workspace.shared.reopenTitle == nil)
             Divider()
             Button("Add Project…") { Workspace.shared.addProjectWithPanel() }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
@@ -167,14 +169,12 @@ struct MerlixCommands: Commands {
             }
             Divider()
             Button(Workspace.shared.selectedSession?.unread == true ? "Mark as Read" : "Mark as Unread") {
-                if let session = Workspace.shared.selectedSession { Workspace.shared.toggleUnread(session) }
+                if let session = Workspace.shared.selectedSession { Workspace.shared.toggleUnread(session) } else { NSSound.beep() }
             }
                 .keyboardShortcut("u", modifiers: [.command, .option])
-                .disabled(Workspace.shared.selectedSession == nil)
             Button(Workspace.shared.selectedSession?.muted == true ? "Unmute Session" : "Mute Session") {
-                if let session = Workspace.shared.selectedSession { Workspace.shared.toggleMuted(session) }
+                if let session = Workspace.shared.selectedSession { Workspace.shared.toggleMuted(session) } else { NSSound.beep() }
             }
-                .disabled(Workspace.shared.selectedSession == nil)
             Button("Restart Session") {
                 if let session = Workspace.shared.selectedSession { Workspace.shared.requestRestart(session) }
             }
@@ -193,10 +193,8 @@ struct MerlixCommands: Commands {
                 .keyboardShortcut("a", modifiers: [.command, .shift])
             Button("Back") { Workspace.shared.goBack() }
                 .keyboardShortcut("[", modifiers: [.command, .option])
-                .disabled(!Workspace.shared.canGoBack)
             Button("Forward") { Workspace.shared.goForward() }
                 .keyboardShortcut("]", modifiers: [.command, .option])
-                .disabled(!Workspace.shared.canGoForward)
         }
     }
 

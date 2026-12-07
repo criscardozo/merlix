@@ -533,8 +533,8 @@ final class Workspace {
     }
 
     /// Sessions and panes in the order they were shown, like a browser's history.
-    private var history: [Visit] = []
-    private var historyIndex = -1
+    @ObservationIgnored private var history: [Visit] = []
+    @ObservationIgnored private var historyIndex = -1
 
     private func visit(_ sessionID: UUID, _ surface: TerminalSurfaceView?) {
         if history.indices.contains(historyIndex), history[historyIndex].sessionID == sessionID {
@@ -551,9 +551,6 @@ final class Workspace {
         if history.count > 100 { history.removeFirst() }
         historyIndex = history.count - 1
     }
-
-    var canGoBack: Bool { destination(-1) != nil }
-    var canGoForward: Bool { destination(1) != nil }
 
     /// The nearest step that still leads somewhere other than where we are.
     private func destination(_ step: Int) -> Int? {
