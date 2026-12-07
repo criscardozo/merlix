@@ -94,6 +94,18 @@ final class ProjectFiles {
     @ObservationIgnored private var stream: FSEventStreamRef?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
+    /// Every file in the list, as absolute paths, in the list's order.
+    var filePaths: [String] {
+        var paths: [String] = []
+        func add(_ nodes: [FileNode]) {
+            for node in nodes {
+                if let children = node.children { add(children) } else { paths.append(node.path) }
+            }
+        }
+        add(nodes)
+        return paths
+    }
+
     /// Shows `path`'s files; nothing changes if it is already shown.
     func show(_ path: String?) {
         guard path != root else { return }
@@ -274,7 +286,9 @@ final class ProjectFiles {
             }
             let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
             if !isDirectory {
-                paths.append(String(url.path(percentEncoded: false).dropFirst(base.path(percentEncoded: false).count)))
+                // The enumerator may hand back the real path (/private/tmp for /tmp),
+                // so the folder's own path cannot simply be cut off the front.
+                paths.append(url.pathComponents.suffix(walker.level).joined(separator: "/"))
             }
             if paths.count >= 20_000 { break }
         }

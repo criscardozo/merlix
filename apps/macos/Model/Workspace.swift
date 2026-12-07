@@ -14,17 +14,34 @@ final class Workspace {
     private(set) var sessions: [Session] = []
     private(set) var selectedSessionID: UUID?
     var paletteVisible = false
-    /// ⌘P: the palette lists only the sessions, to jump to one.
-    private(set) var paletteSessionsOnly = false
+    /// ⇧⌘P commands and sessions; ⌘P only the sessions, to jump to one; ⌃⌘I the project's files, to insert one's path.
+    private(set) var paletteMode = PaletteMode.commands
+
+    enum PaletteMode { case commands, sessions, paths }
 
     /// Opens the palette, or closes it when it is already open in that mode.
-    func togglePalette(sessionsOnly: Bool = false) {
-        if paletteVisible, paletteSessionsOnly == sessionsOnly {
+    func togglePalette(_ mode: PaletteMode = .commands) {
+        if paletteVisible, paletteMode == mode {
             closePalette()
         } else {
-            paletteSessionsOnly = sessionsOnly
+            paletteMode = mode
             paletteVisible = true
         }
+    }
+
+    static let recentPathsKey = "recentInsertedPaths"
+
+    /// Types a file's shell-escaped path at the cursor of the active pane, as a
+    /// drop would: relative to that pane's folder when the file is inside it,
+    /// absolute otherwise.
+    func insertPath(_ path: String) {
+        guard let session = selectedSession, let surface = session.activeSurface else { return NSSound.beep() }
+        let folder = surface.pwd ?? project(for: session)?.path
+        surface.paste(paths: [URL(filePath: path)], relativeTo: folder)
+        var recent = UserDefaults.merlix.stringArray(forKey: Self.recentPathsKey) ?? []
+        recent.removeAll { $0 == path }
+        recent.insert(path, at: 0)
+        UserDefaults.merlix.set(Array(recent.prefix(30)), forKey: Self.recentPathsKey)
     }
 
     /// Hides the palette and gives the keyboard back to the terminal.

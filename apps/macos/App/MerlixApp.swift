@@ -167,7 +167,7 @@ struct MerlixCommands: Commands {
                 .keyboardShortcut("g", modifiers: [.command, .shift])
         }
         CommandMenu("Session") {
-            Button("Go to Session…") { Workspace.shared.togglePalette(sessionsOnly: true) }
+            Button("Go to Session…") { Workspace.shared.togglePalette(.sessions) }
                 .keyboardShortcut("p")
             Button("Command Palette…") { Workspace.shared.togglePalette() }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
@@ -185,6 +185,8 @@ struct MerlixCommands: Commands {
                 Workspace.shared.toggleZoomSelected()
             }
                 .keyboardShortcut(.return, modifiers: [.command, .shift])
+            Button("Insert Path…") { Workspace.shared.togglePalette(.paths) }
+                .keyboardShortcut("i", modifiers: [.command, .control])
             Button("Capture Screen…") {
                 if let session = Workspace.shared.selectedSession { ScreenCapture.capture(into: session) }
             }

@@ -101,9 +101,9 @@ private struct PaletteLayer: View {
                 Color.black.opacity(0.15)
                     .contentShape(Rectangle())
                     .onTapGesture { workspace.closePalette() }
-                CommandPalette(sessionsOnly: workspace.paletteSessionsOnly)
-                    // A fresh query when switching between ⌘P and ⇧⌘P.
-                    .id(workspace.paletteSessionsOnly)
+                CommandPalette(mode: workspace.paletteMode)
+                    // A fresh query when switching between ⌘P, ⇧⌘P and ⌃⌘I.
+                    .id(workspace.paletteMode)
                     .padding(.top, 90)
             }
             .transition(.opacity)

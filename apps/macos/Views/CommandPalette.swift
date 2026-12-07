@@ -2,28 +2,41 @@ import SwiftUI
 
 /// ⇧⌘P: jump to any session or run a command by typing part of its name.
 /// ⌘P: the sessions alone. Tab switches sessions between sidebar and activity order.
+/// ⌃⌘I: the project's files, recently inserted ones first; Return types the path.
 struct CommandPalette: View {
-    let sessionsOnly: Bool
+    let mode: Workspace.PaletteMode
     @Environment(Workspace.self) private var workspace
     @AppStorage("sidebarVisible", store: .merlix) private var sidebarVisible = true
     @AppStorage("paletteActivityOrder", store: .merlix) private var byActivity = false
     @State private var query = ""
     @State private var highlighted = 0
     @FocusState private var focused: Bool
+    /// Insert Path's candidates, read once when it opens.
+    @State private var paths: [PathEntry] = []
+
+    private var sessionsOnly: Bool { mode == .sessions }
 
     private struct Item: Identifiable {
         let id: String
         let title: String
         var detail = ""
         var session: Session?
+        var symbol = "command"
         let run: () -> Void
+    }
+
+    private struct PathEntry {
+        let path: String
+        let title: String
+        let search: String
+        let recent: Bool
     }
 
     var body: some View {
         let items = filtered
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                TextField(sessionsOnly ? "Go to session" : "Search sessions and commands", text: $query)
+                TextField(placeholder, text: $query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 15))
                     .focused($focused)
@@ -31,7 +44,10 @@ struct CommandPalette: View {
                     .onKeyPress(.downArrow) { move(1, in: items); return .handled }
                     .onKeyPress(.upArrow) { move(-1, in: items); return .handled }
                     .onKeyPress(.escape) { dismiss(); return .handled }
-                    .onKeyPress(.tab) { toggleOrder(); return .handled }
+                    .onKeyPress(.tab) {
+                        if mode != .paths { toggleOrder() }
+                        return .handled
+                    }
                     .onKeyPress(phases: [.down, .repeat]) { press in
                         guard press.modifiers.subtracting(.capsLock) == .control else { return .ignored }
                         switch press.characters {
@@ -41,16 +57,18 @@ struct CommandPalette: View {
                         }
                         return .handled
                     }
-                Button(action: toggleOrder) {
-                    Text(byActivity ? "By Activity" : "Sidebar Order")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(.primary.opacity(0.07)))
+                if mode != .paths {
+                    Button(action: toggleOrder) {
+                        Text(byActivity ? "By Activity" : "Sidebar Order")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(.primary.opacity(0.07)))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Sessions in sidebar order or by activity (Tab)")
                 }
-                .buttonStyle(.plain)
-                .help("Sessions in sidebar order or by activity (Tab)")
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -73,7 +91,7 @@ struct CommandPalette: View {
                 }
             }
             if items.isEmpty {
-                Text("No matches")
+                Text(mode == .paths && paths.isEmpty ? "No files in this project" : "No matches")
                     .foregroundStyle(.secondary)
                     .padding(.bottom, 14)
             }
@@ -82,7 +100,10 @@ struct CommandPalette: View {
         .fixedSize(horizontal: false, vertical: true)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .shadow(color: .black.opacity(0.3), radius: 24, y: 8)
-        .onAppear { focused = true }
+        .onAppear {
+            focused = true
+            if mode == .paths { paths = Self.pathEntries(for: workspace) }
+        }
         .onChange(of: query) { highlighted = 0 }
     }
 
@@ -91,7 +112,7 @@ struct CommandPalette: View {
             if let session = item.session, let project = workspace.project(for: session) {
                 ProjectIconView(project: project, size: 16)
             } else {
-                Image(systemName: "command")
+                Image(systemName: item.symbol)
                     .font(.system(size: 11))
                     .foregroundStyle(.tertiary)
                     .frame(width: 16)
@@ -161,6 +182,7 @@ struct CommandPalette: View {
                 },
                 Item(id: "mute", title: selected.muted ? "Unmute Session" : "Mute Session") { workspace.toggleMuted(selected) },
                 Item(id: "restart", title: "Restart Session") { workspace.requestRestart(selected) },
+                Item(id: "insert-path", title: "Insert Path…", detail: "⌃⌘I") { workspace.togglePalette(.paths) },
                 Item(id: "capture", title: "Capture Screen…") { ScreenCapture.capture(into: selected) },
             ]
         }
@@ -180,7 +202,54 @@ struct CommandPalette: View {
         return items
     }
 
+    private var placeholder: String {
+        switch mode {
+        case .commands: "Search sessions and commands"
+        case .sessions: "Go to session"
+        case .paths: "Insert the path of a file"
+        }
+    }
+
+    /// The project's files, relative to its folder, recently inserted ones first.
+    private static func pathEntries(for workspace: Workspace) -> [PathEntry] {
+        guard let root = workspace.selectedSession.flatMap({ workspace.project(for: $0) })?.path else { return [] }
+        let base = root.hasSuffix("/") ? root : root + "/"
+        let files = ProjectFiles.shared.root.map { ($0 as NSString).standardizingPath } == (root as NSString).standardizingPath
+            ? ProjectFiles.shared.filePaths : []
+        let recent = (UserDefaults.merlix.stringArray(forKey: Workspace.recentPathsKey) ?? [])
+            .filter { $0.hasPrefix(base) && FileManager.default.fileExists(atPath: $0) }
+        let recentSet = Set(recent)
+        return (recent + files.filter { !recentSet.contains($0) }).map { path in
+            let title = path.hasPrefix(base) ? String(path.dropFirst(base.count)) : path
+            return PathEntry(path: path, title: title, search: title.lowercased(), recent: recentSet.contains(path))
+        }
+    }
+
+    /// At most this many rows, so a project of thousands of files stays quick to filter.
+    private static let pathLimit = 200
+
+    private var pathItems: [Item] {
+        let needle = query.lowercased().filter { !$0.isWhitespace }
+        let matches: [PathEntry]
+        if needle.isEmpty {
+            matches = Array(paths.prefix(Self.pathLimit))
+        } else {
+            var scored: [(entry: PathEntry, score: Int, index: Int)] = []
+            for (index, entry) in paths.enumerated() {
+                if let score = Self.score(needle, in: entry.search) { scored.append((entry, score, index)) }
+            }
+            scored.sort { $0.score != $1.score ? $0.score > $1.score : $0.index < $1.index }
+            matches = scored.prefix(Self.pathLimit).map(\.entry)
+        }
+        return matches.map { entry in
+            Item(id: entry.path, title: entry.title, detail: entry.recent ? "Recent" : "", symbol: entry.recent ? "clock" : "doc") {
+                workspace.insertPath(entry.path)
+            }
+        }
+    }
+
     private var filtered: [Item] {
+        if mode == .paths { return pathItems }
         let needle = query.lowercased().filter { !$0.isWhitespace }
         guard !needle.isEmpty else { return allItems }
         // Equal scores keep the list's own order (sidebar or activity).
@@ -200,7 +269,7 @@ struct CommandPalette: View {
         for character in needle {
             guard let found = haystack[index...].firstIndex(of: character) else { return nil }
             if let previous, haystack.index(after: previous) == found { score += 3 }
-            if found == haystack.startIndex || haystack[haystack.index(before: found)] == " " { score += 2 }
+            if found == haystack.startIndex || " /._-".contains(haystack[haystack.index(before: found)]) { score += 2 }
             score += 1
             previous = found
             index = haystack.index(after: found)

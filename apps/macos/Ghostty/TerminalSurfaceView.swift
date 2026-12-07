@@ -775,9 +775,18 @@ extension TerminalSurfaceView {
         return pasteText(strings.joined(separator: " "))
     }
 
-    /// Files as shell-escaped paths, as if they had been dropped here.
-    func paste(paths: [URL]) {
-        _ = pasteText(paths.map { Self.shellEscape($0.path) }.joined(separator: " "))
+    /// Files as shell-escaped paths, as if they had been dropped here; relative
+    /// to `folder` for those inside it.
+    func paste(paths: [URL], relativeTo folder: String? = nil) {
+        // Real paths on both sides: the shell may report /private/tmp for /tmp.
+        let base = folder.map { URL(filePath: $0).resolvingSymlinksInPath().path + "/" }
+        _ = pasteText(paths.map { url in
+            let path = url.deletingLastPathComponent().resolvingSymlinksInPath().appending(path: url.lastPathComponent).path
+            if let base, path.hasPrefix(base), path.count > base.count {
+                return Self.shellEscape(String(path.dropFirst(base.count)))
+            }
+            return Self.shellEscape(url.path)
+        }.joined(separator: " "))
     }
 
     private func pasteText(_ text: String) -> Bool {
