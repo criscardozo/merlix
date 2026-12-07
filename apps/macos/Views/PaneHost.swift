@@ -14,6 +14,40 @@ enum PaneSettings {
     static var balances: Bool { UserDefaults.merlix.bool(forKey: balanceKey) }
 }
 
+/// A session's panes as saved in workspace.json. A leaf is a pane and its
+/// folder; a split holds its parts side by side (`vertical`) or stacked, with
+/// each part's share of the room. Every field is optional, so a file missing
+/// any of them still loads.
+struct PaneLayout: Codable, Equatable {
+    var directory: String?
+    /// The session's own pane, where its command runs.
+    var main: Bool?
+    var focused: Bool?
+    var vertical: Bool?
+    var children: [PaneLayout]?
+    var fractions: [Double]?
+    var userSized: Bool?
+
+    var leafCount: Int {
+        guard let children, !children.isEmpty else { return 1 }
+        return children.reduce(0) { $0 + $1.leafCount }
+    }
+
+    fileprivate var hasMain: Bool {
+        main == true || (children ?? []).contains { $0.hasMain }
+    }
+
+    fileprivate func markingFirstPaneMain() -> PaneLayout {
+        var copy = self
+        if let children, !children.isEmpty {
+            copy.children?[0] = children[0].markingFirstPaneMain()
+        } else {
+            copy.main = true
+        }
+        return copy
+    }
+}
+
 /// One session's terminals: a single surface, or a tree of split views with a
 /// surface at each leaf. The host stays the same view for the session's whole
 /// life, so the window can swap sessions without disturbing their splits.
@@ -253,6 +287,79 @@ final class PaneHost: NSView {
         layoutChanged()
     }
 
+    // MARK: Saving and restoring
+
+    /// The panes as they are now, or nil for a single pane. A zoomed pane is saved in its place.
+    func layout(main: TerminalSurfaceView?, focused: TerminalSurfaceView?) -> PaneLayout? {
+        guard surfaces.count > 1, let root else { return nil }
+        func describe(_ view: NSView) -> PaneLayout {
+            if let split = view as? PaneSplitView {
+                let extents = split.extents
+                let total = extents.reduce(0, +)
+                return PaneLayout(
+                    vertical: split.isVertical,
+                    children: split.arrangedSubviews.map(describe),
+                    fractions: total > 0 ? extents.map { (Double($0 / total) * 10_000).rounded() / 10_000 } : nil,
+                    userSized: split.userSized ? true : nil)
+            }
+            let surface = view === zoomPlaceholder ? zoomed : view as? TerminalSurfaceView
+            return PaneLayout(
+                directory: surface?.currentDirectory,
+                main: surface === main ? true : nil,
+                focused: surface === focused && surface !== main ? true : nil)
+        }
+        return describe(root)
+    }
+
+    /// Lays out saved panes around `main`, which must be this host's only pane.
+    /// `makePane` opens a shell in a folder. Returns the pane that had focus.
+    @discardableResult
+    func restore(
+        _ saved: PaneLayout, main: TerminalSurfaceView, makePane: (String?) -> TerminalSurfaceView
+    ) -> TerminalSurfaceView? {
+        guard saved.leafCount > 1, surfaces == [main] else { return nil }
+        let layout = saved.hasMain ? saved : saved.markingFirstPaneMain()
+        var mainPlaced = false
+        var focus: TerminalSurfaceView?
+        var splits: [(PaneSplitView, [Double]?)] = []
+        func build(_ node: PaneLayout) -> NSView {
+            let children = node.children ?? []
+            if children.count == 1 { return build(children[0]) }
+            if children.count > 1 {
+                let split = PaneSplitView()
+                split.isVertical = node.vertical ?? true
+                split.userSized = node.userSized ?? false
+                splits.append((split, node.fractions))
+                for child in children { split.addArrangedSubview(build(child)) }
+                return split
+            }
+            let surface: TerminalSurfaceView
+            if node.main == true, !mainPlaced {
+                mainPlaced = true
+                surface = main
+            } else {
+                surface = makePane(node.directory)
+            }
+            if node.focused == true { focus = surface }
+            return surface
+        }
+        main.removeFromSuperview()
+        place(build(layout), in: self)
+        // Outermost first, so each split shares out room its parent has already given it.
+        for (split, fractions) in splits {
+            split.adjustSubviews()
+            if let fractions, fractions.count == split.arrangedSubviews.count, fractions.allSatisfy({ $0 >= 0 }),
+               fractions.reduce(0, +) > 0 {
+                let total = fractions.reduce(0, +)
+                split.setExtents(fractions.map { split.length * CGFloat($0 / total) })
+            } else {
+                split.setWeights(split.arrangedSubviews.map { Self.span(of: $0, across: split.isVertical) })
+            }
+        }
+        layoutChanged()
+        return focus
+    }
+
     private func replace(_ old: NSView, in parent: NSView, with new: NSView) {
         if let split = parent as? NSSplitView, let index = split.arrangedSubviews.firstIndex(of: old) {
             // Take over the old pane's space; NSSplitView keeps a new view's own size.
@@ -293,13 +400,30 @@ final class PaneSplitView: NSSplitView {
         return view as? PaneHost
     }
 
+    /// Each pane's share of the room, as last set; kept to survive a squeeze to nothing.
+    private var shares: [CGFloat]?
+
+    private func rememberShares() {
+        let current = extents
+        let total = current.reduce(0, +)
+        guard length > 20, total > 0 else { return }
+        shares = current.map { $0 / total }
+    }
+
     override func resizeSubviews(withOldSize oldSize: NSSize) {
         super.resizeSubviews(withOldSize: oldSize)
+        // A host shown before its window is laid out starts with no size, and
+        // growing from nothing would share the room out equally.
+        let oldLength = isVertical ? oldSize.width : oldSize.height
+        if oldLength < 20, length > 20, let shares, shares.count == arrangedSubviews.count {
+            setExtents(shares.map { $0 * length })
+        }
         host?.refreshHighlight()
     }
 
     override func setPosition(_ position: CGFloat, ofDividerAt dividerIndex: Int) {
         super.setPosition(position, ofDividerAt: dividerIndex)
+        rememberShares()
         host?.refreshHighlight()
     }
 
@@ -339,6 +463,7 @@ final class PaneSplitView: NSSplitView {
         let before = extents
         super.mouseDown(with: event)
         guard extents != before else { return }
+        rememberShares()
         userSized = true
         host?.onLayoutChange?()
     }

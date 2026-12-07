@@ -448,13 +448,13 @@ final class Workspace {
     }
 
     /// Starts every running session again, after a Claude Code update for
-    /// instance. Claude comes back in the same conversation; splits close.
+    /// instance. Claude comes back in the same conversation; splits come back as new shells.
     func restartRunningSessions() {
         let running = orderedSessions.filter { $0.paneHost != nil }
         guard !running.isEmpty else { return }
         let alert = NSAlert()
         alert.messageText = running.count == 1 ? "Restart the running session?" : "Restart \(running.count) running sessions?"
-        alert.informativeText = "Claude Code picks up its conversation again. Anything else running in them is stopped, and splits close."
+        alert.informativeText = "Claude Code picks up its conversation again. Anything else running in them is stopped; their splits come back as new shells."
         alert.addButton(withTitle: "Restart")
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -466,7 +466,7 @@ final class Workspace {
         if session.paneHost != nil, session.allSurfaces.contains(where: \.needsConfirmClose) {
             let alert = NSAlert()
             alert.messageText = "Restart “\(session.displayName)”?"
-            alert.informativeText = "Claude Code picks up its conversation again. Anything else running in it is stopped, and splits close."
+            alert.informativeText = "Claude Code picks up its conversation again. Anything else running in it is stopped; its splits come back as new shells."
             alert.addButton(withTitle: "Restart")
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -476,6 +476,7 @@ final class Workspace {
     }
 
     private func restart(_ session: Session) {
+        session.savedPanes = session.paneHost?.layout(main: session.surfaceView, focused: session.focusedSurface)
         for surface in session.allSurfaces { surface.destroy() }
         session.paneHost?.removeFromSuperview()
         session.paneHost = nil
@@ -514,14 +515,29 @@ final class Workspace {
             environment: ClaudeHooks.shared.environment(for: session.id))
         session.surfaceView = surface
         let host = PaneHost(surface)
-        host.onLayoutChange = { [weak session, weak host] in
+        host.onLayoutChange = { [weak self, weak session, weak host] in
             guard let session, let host else { return }
             session.paneCount = host.surfaces.count
             session.zoomed = host.isZoomed
+            self?.save()
         }
         session.paneHost = host
         session.paneCount = 1
         session.zoomed = false
+        // Saved splits come back as shells in their folders; only the first pane runs the command.
+        if let saved = session.savedPanes {
+            session.savedPanes = nil
+            let focus = host.restore(saved, main: surface) { directory in
+                var isFolder: ObjCBool = false
+                let folder = directory.flatMap { FileManager.default.fileExists(atPath: $0, isDirectory: &isFolder) && isFolder.boolValue ? $0 : nil }
+                return TerminalSurfaceView(
+                    sessionID: session.id,
+                    workingDirectory: folder ?? project.path,
+                    initialInput: nil,
+                    environment: ClaudeHooks.shared.environment(for: session.id))
+            }
+            session.focusedSurface = focus
+        }
         session.isRunning = true
         session.lastActivity = .now
     }
@@ -736,8 +752,11 @@ final class Workspace {
                 followHandStartedClaude(in: session, title: title)
             }
         case .pwd(let pwd):
+            guard view?.pwd != pwd else { return }
             view?.pwd = pwd
             if let session, view === session.surfaceView { session.pwd = pwd }
+            // Splits come back in the folder they were last in.
+            if let session, view !== session.surfaceView, session.paneCount > 1 { save() }
         case .progress(let progress):
             guard let session else { return }
             apply(progress, to: session)
@@ -1052,6 +1071,8 @@ final class Workspace {
             var transcriptPath: String?
             var claudeDirectory: String?
             var muted: Bool?
+            /// Absent for a single pane, and in files from before splits were saved.
+            var panes: PaneLayout?
         }
 
         var projects: [Project]
@@ -1097,11 +1118,13 @@ final class Workspace {
     }
 
     private static func session(from record: Snapshot.SessionRecord) -> Session {
-        Session(
+        let session = Session(
             id: record.id, projectID: record.projectID, name: record.name, command: record.command,
             lastActivity: record.lastActivity ?? .now,
             claudeSessionID: record.claudeSessionID, transcriptPath: record.transcriptPath,
             claudeDirectory: record.claudeDirectory, muted: record.muted ?? false)
+        session.savedPanes = record.panes.flatMap { $0.leafCount > 1 ? $0 : nil }
+        return session
     }
 
     private func record(of session: Session) -> Snapshot.SessionRecord {
@@ -1109,7 +1132,8 @@ final class Workspace {
             id: session.id, projectID: session.projectID, name: session.name, command: session.command,
             lastActivity: session.lastActivity, claudeSessionID: session.claudeSessionID,
             transcriptPath: session.transcriptPath, claudeDirectory: session.claudeDirectory,
-            muted: session.muted ? true : nil)
+            muted: session.muted ? true : nil,
+            panes: session.paneHost.map { $0.layout(main: session.surfaceView, focused: session.focusedSurface) } ?? session.savedPanes)
     }
 
     static let startAllAtLaunchKey = "startAllSessionsAtLaunch"

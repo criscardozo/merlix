@@ -12,8 +12,10 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
     nonisolated(unsafe) private(set) var surface: ghostty_surface_t?
 
     var cellSize: CGSize = .zero
-    /// The shell's folder, as last reported (OSC 7).
+    /// Where the shell started, and its folder as last reported (OSC 7).
+    let workingDirectory: String
     var pwd: String?
+    var currentDirectory: String { pwd ?? workingDirectory }
     private var focused = false
     private var markedText = NSMutableAttributedString()
     private var keyTextAccumulator: [String]?
@@ -24,6 +26,7 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
 
     init(sessionID: UUID, workingDirectory: String, initialInput: String?, environment: [String: String]) {
         self.sessionID = sessionID
+        self.workingDirectory = workingDirectory
         // Non-zero so the renderer has something to draw into before layout.
         super.init(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
 

@@ -94,6 +94,8 @@ final class Session: Identifiable {
     @ObservationIgnored var surfaceView: TerminalSurfaceView?
     /// Holds the first terminal and any splits added beside it.
     @ObservationIgnored var paneHost: PaneHost?
+    /// Splits saved in workspace.json (or kept over a restart), laid out again when the session starts.
+    @ObservationIgnored var savedPanes: PaneLayout?
     /// The pane that last had focus; find and ⌘W act on it, and the highlight follows it.
     @ObservationIgnored weak var focusedSurface: TerminalSurfaceView? {
         didSet { paneHost?.active = focusedSurface }
