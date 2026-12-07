@@ -35,6 +35,12 @@ It is named after Merlí, a black cat.
 - **Sessions that pick up where they left off.** Each Claude session keeps its
   conversation id, so reopening Merlix resumes every conversation. Restart All Sessions
   (Session menu) does the same without quitting, say after a Claude Code update.
+- **Getting around.** Jump to the next session that needs you (⇧⌘A), go back and forward
+  through the sessions and panes you visited (⌥⌘[ and ⌥⌘]), and bring back a session or
+  pane closed in the last two minutes (⇧⌘T), with Claude's conversation resumed. Go to
+  Session (⌘P) can list sessions by activity, the ones waiting for you first.
+- **Unread and muted.** Mark a session as unread (⌥⌘U) to come back to it later, or mute
+  one: no notifications, and left out of the Dock badge.
 - **Projects and groups.** Groups are collapsible labels; projects and groups reorder by
   drag and drop. Icons come from the project folder (`icon.png`, favicons, an Xcode app
   icon), its GitHub owner, or an initial.
@@ -42,7 +48,7 @@ It is named after Merlí, a black cat.
 - **Screen capture.** The camera button above the terminal captures a region, or a window
   after pressing Space, and pastes it into the session, where Claude attaches the image.
   Merlix hides while you pick. Needs Screen Recording permission (Settings › Permissions).
-- **Terminal comforts.** Splits (⌘D, ⇧⌘D), find (⌘F), go to a session (⌘P), a command palette (⇧⌘P), file drop,
+- **Terminal comforts.** Splits (⌘D, ⇧⌘D), find (⌘F), go to a session (⌘P), a command palette (⇧⌘P, with ⌃J/⌃K or ⌃N/⌃P to move), file drop,
   secure input at password prompts, and Look Up.
 - **Files.** A panel with the project's files (⌥⌘B), kept current as Claude changes them,
   and a small editor with syntax colours from your terminal theme. Files open in the panel
