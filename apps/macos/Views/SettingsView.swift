@@ -25,6 +25,7 @@ private struct GeneralPane: View {
     @AppStorage(HiddenSidebarStyle.key, store: .merlix) private var hiddenStyle = HiddenSidebarStyle.focus.rawValue
     @AppStorage(Workspace.startAllAtLaunchKey, store: .merlix) private var startAllAtLaunch = false
     @AppStorage(ScreenCapture.hidesMerlixKey, store: .merlix) private var captureHidesMerlix = true
+    @AppStorage(PaneSettings.balanceKey, store: .merlix) private var balancePanes = true
 
     var body: some View {
         Form {
@@ -50,6 +51,16 @@ private struct GeneralPane: View {
                 Text("Sessions")
             } footer: {
                 Text("Otherwise a session starts the first time you open it, unless its project is set to start when Merlix opens.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            }
+
+            Section {
+                Toggle("Balance panes when one opens or closes", isOn: $balancePanes)
+            } header: {
+                Text("Panes")
+            } footer: {
+                Text("Dividers you drag stay where you put them. Equalize Splits (⌃⌘=) balances them all again.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }

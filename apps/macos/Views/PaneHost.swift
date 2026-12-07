@@ -1,5 +1,16 @@
 import AppKit
 
+/// Settings › General › Panes.
+enum PaneSettings {
+    static let balanceKey = "paneAutoBalance"
+
+    static func registerDefaults() {
+        UserDefaults.merlix.register(defaults: [balanceKey: true])
+    }
+
+    static var balances: Bool { UserDefaults.merlix.bool(forKey: balanceKey) }
+}
+
 /// One session's terminals: a single surface, or a tree of split views with a
 /// surface at each leaf. The host stays the same view for the session's whole
 /// life, so the window can swap sessions without disturbing their splits.
@@ -77,32 +88,82 @@ final class PaneHost: NSView {
         return (anchor, direction)
     }
 
+    /// Beside a pane already split the same way, the new pane joins that row
+    /// or column, so three panes side by side get a third each.
     func split(_ target: TerminalSurfaceView, adding surface: TerminalSurfaceView, direction: SplitDirection) {
         unzoom()
         guard let parent = target.superview else { return }
-        let split = PaneSplitView()
-        split.isVertical = direction == .right || direction == .left
-        replace(target, in: parent, with: split)
-        let ordered = direction == .right || direction == .down ? [target, surface] : [surface, target]
-        for view in ordered { split.addArrangedSubview(view) }
-        split.layoutSubtreeIfNeeded()
-        split.equalize()
+        let vertical = direction == .right || direction == .left
+        let after = direction == .right || direction == .down
+        if let split = parent as? PaneSplitView, split.isVertical == vertical,
+           let index = split.arrangedSubviews.firstIndex(of: target) {
+            // The two halves share the target's space; the other panes keep theirs.
+            var extents = split.extents
+            let half = max((extents[index] - split.dividerThickness) / 2, 0)
+            extents[index] = half
+            extents.insert(half, at: after ? index + 1 : index)
+            surface.frame = target.frame
+            split.insertArrangedSubview(surface, at: after ? index + 1 : index)
+            split.adjustSubviews()
+            split.setExtents(extents)
+        } else {
+            let split = PaneSplitView()
+            split.isVertical = vertical
+            replace(target, in: parent, with: split)
+            for view in after ? [target, surface] : [surface, target] { split.addArrangedSubview(view) }
+            split.layoutSubtreeIfNeeded()
+            split.setExtents(Array(repeating: split.length / 2, count: 2))
+        }
+        if PaneSettings.balances { balance() }
         onLayoutChange?()
     }
 
-    /// Takes a surface out; its sibling grows into the space it leaves.
+    /// Takes a surface out; the pane before it (or after, for the first) grows into its space.
     func remove(_ surface: TerminalSurfaceView) {
         unzoom()
-        guard let split = surface.superview as? NSSplitView else { return }
+        guard let split = surface.superview as? PaneSplitView,
+              let index = split.arrangedSubviews.firstIndex(of: surface) else { return }
+        defer {
+            if PaneSettings.balances { balance() }
+            onLayoutChange?()
+        }
+        var extents = split.extents
+        let freed = extents.remove(at: index) + split.dividerThickness
         split.removeArrangedSubview(surface)
         surface.removeFromSuperview()
-        defer { onLayoutChange?() }
         guard split.arrangedSubviews.count == 1, let survivor = split.arrangedSubviews.first,
               let parent = split.superview
-        else { return }
+        else {
+            extents[max(index - 1, 0)] += freed
+            split.adjustSubviews()
+            split.setExtents(extents)
+            return
+        }
         split.removeArrangedSubview(survivor)
         survivor.removeFromSuperview()
         replace(split, in: parent, with: survivor)
+    }
+
+    /// Shares out the room in every split by how many panes sit side by side
+    /// in each part. Splits whose dividers were dragged keep them, unless `all`.
+    func balance(all: Bool = false) {
+        func walk(_ view: NSView) {
+            if let split = view as? PaneSplitView {
+                if all { split.userSized = false }
+                if !split.userSized {
+                    split.setWeights(split.arrangedSubviews.map { Self.span(of: $0, across: split.isVertical) })
+                }
+            }
+            view.subviews.forEach(walk)
+        }
+        if let root { walk(root) }
+    }
+
+    /// How many panes `view` holds side by side (`vertical`) or stacked.
+    private static func span(of view: NSView, across vertical: Bool) -> Int {
+        guard let split = view as? PaneSplitView else { return 1 }
+        let spans = split.arrangedSubviews.map { span(of: $0, across: vertical) }
+        return split.isVertical == vertical ? spans.reduce(0, +) : spans.max() ?? 1
     }
 
     /// The nearest surface in a direction from `surface`, or the previous or next in reading order.
@@ -136,8 +197,10 @@ final class PaneHost: NSView {
         unzoom()
         let vertical = direction == .left || direction == .right
         var child: NSView = surface
-        while let split = child.superview as? NSSplitView {
+        while let split = child.superview as? PaneSplitView {
             if split.isVertical == vertical, let index = split.arrangedSubviews.firstIndex(of: child) {
+                split.userSized = true
+                defer { onLayoutChange?() }
                 // Prefer the divider after this pane; the last pane uses the one before it.
                 let divider = index < split.arrangedSubviews.count - 1 ? index : index - 1
                 let frame = split.arrangedSubviews[divider].frame
@@ -150,12 +213,10 @@ final class PaneHost: NSView {
         }
     }
 
+    /// Balances every split, also those sized by hand.
     func equalize() {
-        func walk(_ view: NSView) {
-            (view as? PaneSplitView)?.equalize()
-            view.subviews.forEach(walk)
-        }
-        walk(self)
+        balance(all: true)
+        onLayoutChange?()
     }
 
     private func replace(_ old: NSView, in parent: NSView, with new: NSView) {
@@ -180,6 +241,9 @@ final class PaneHost: NSView {
 }
 
 final class PaneSplitView: NSSplitView {
+    /// A divider was dragged (or moved with resize_split), so balancing leaves this split alone.
+    var userSized = false
+
     override init(frame: NSRect) {
         super.init(frame: frame)
         dividerStyle = .thin
@@ -189,12 +253,45 @@ final class PaneSplitView: NSSplitView {
 
     override var dividerColor: NSColor { .separatorColor }
 
-    func equalize() {
-        let count = arrangedSubviews.count
-        guard count > 1 else { return }
-        let length = (isVertical ? bounds.width : bounds.height) - dividerThickness * CGFloat(count - 1)
-        for index in 0..<(count - 1) {
-            setPosition(length / CGFloat(count) * CGFloat(index + 1) + dividerThickness * CGFloat(index), ofDividerAt: index)
+    /// Each pane's width (side by side) or height (stacked).
+    var extents: [CGFloat] {
+        arrangedSubviews.map { isVertical ? $0.frame.width : $0.frame.height }
+    }
+
+    /// The room the panes share, without the dividers.
+    var length: CGFloat {
+        (isVertical ? bounds.width : bounds.height) - dividerThickness * CGFloat(max(arrangedSubviews.count - 1, 0))
+    }
+
+    func setWeights(_ weights: [Int]) {
+        let total = CGFloat(weights.reduce(0, +))
+        guard total > 0 else { return }
+        setExtents(weights.map { length * CGFloat($0) / total })
+    }
+
+    func setExtents(_ extents: [CGFloat]) {
+        guard extents.count == arrangedSubviews.count, extents.count > 1 else { return }
+        var positions: [CGFloat] = []
+        var position: CGFloat = 0
+        for extent in extents.dropLast() {
+            position += extent
+            positions.append(position.rounded())
+            position += dividerThickness
         }
+        // A divider cannot pass its neighbours: going forwards and then back
+        // reaches every position whichever way the dividers move.
+        for (index, position) in positions.enumerated() { setPosition(position, ofDividerAt: index) }
+        for (index, position) in positions.enumerated().reversed() { setPosition(position, ofDividerAt: index) }
+    }
+
+    /// Dividers are dragged here; the panes cover the rest.
+    override func mouseDown(with event: NSEvent) {
+        let before = extents
+        super.mouseDown(with: event)
+        guard extents != before else { return }
+        userSized = true
+        var view: NSView? = superview
+        while let current = view, !(current is PaneHost) { view = current.superview }
+        (view as? PaneHost)?.onLayoutChange?()
     }
 }
