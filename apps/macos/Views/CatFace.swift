@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Merlí's face from the app icon: the black head with yellow slit eyes,
@@ -32,9 +33,38 @@ struct CatFace: View {
         }
     }
 
+    /// The head with its eyes cut out, as a template image for the menu bar:
+    /// macOS colours it to suit a light or dark bar.
+    nonisolated static func template(height: CGFloat) -> NSImage {
+        let box = CGRect(x: 214, y: 192, width: 596, height: 682)
+        let scale = height / box.height
+        let silhouette = makeSilhouette()
+        let image = NSImage(size: NSSize(width: (box.width * scale).rounded(.up), height: height), flipped: true) { _ in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.scaleBy(x: scale, y: scale)
+            context.translateBy(x: -box.minX, y: -box.minY)
+            context.addPath(silhouette)
+            context.fillPath()
+            // Wider than the icon's, so they still read at menu bar size.
+            context.setBlendMode(.clear)
+            for centre in [402.0, 622.0] {
+                context.move(to: CGPoint(x: centre - 86, y: 580))
+                context.addQuadCurve(to: CGPoint(x: centre + 86, y: 580), control: CGPoint(x: centre, y: 488))
+                context.addQuadCurve(to: CGPoint(x: centre - 86, y: 580), control: CGPoint(x: centre, y: 672))
+                context.fillPath()
+            }
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Merlix"
+        return image
+    }
+
     /// Ears and head as one shape, corners rounded as in the icon's SVG
     /// (a 36-point round-joined stroke of the same colour).
-    private static let silhouette: CGPath = {
+    private static let silhouette = makeSilhouette()
+
+    nonisolated private static func makeSilhouette() -> CGPath {
         let left = CGMutablePath()
         left.addLines(between: [CGPoint(x: 250, y: 520), CGPoint(x: 282, y: 228), CGPoint(x: 452, y: 368)])
         left.closeSubpath()
@@ -45,5 +75,5 @@ struct CatFace: View {
         let shape = head.union(left).union(right)
         let rounded = shape.copy(strokingWithWidth: 36, lineCap: .round, lineJoin: .round, miterLimit: 10)
         return shape.union(rounded)
-    }()
+    }
 }

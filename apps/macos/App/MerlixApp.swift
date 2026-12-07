@@ -9,6 +9,7 @@ struct MerlixApp: App {
         AlertState.registerDefaults()
         PaneSettings.registerDefaults()
         TrackpadGestures.registerDefaults()
+        MenuBarIcon.registerDefaults()
         // Launched from inside Claude Code (`! make run`), Merlix inherits that
         // session's variables, and every Claude started here would think it is a
         // child of it and stop saving transcripts. Shells re-read the user's own
@@ -60,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Workspace.shared.restore()
         Notifier.shared.setUp()
         ScreenCapture.removeOld()
+        MenuBarIcon.shared.start()
         appearanceObservation = NSApp.observe(\.effectiveAppearance) { _, _ in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { Self.appearanceDidChange() }

@@ -59,23 +59,10 @@ enum ScreenCapture {
     private static func finish(_ file: URL, unhide: Bool) {
         running = false
         if unhide { NSApp.unhide(nil) }
-        bringForward(focusing: target)
+        Activation.bringForward(focusing: target)
         // No file means the picker was cancelled.
         guard FileManager.default.fileExists(atPath: file.path), let target else { return }
         target.paste(paths: [file])
-    }
-
-    private static func bringForward(focusing surface: TerminalSurfaceView?) {
-        NSApp.activate()
-        // Once another app is frontmost, macOS ignores activate() (cooperative
-        // activation); opening Merlix through Launch Services still brings it forward.
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = true
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration, completionHandler: nil)
-        if let surface, let window = surface.window {
-            window.makeKeyAndOrderFront(nil)
-            window.makeFirstResponder(surface)
-        }
     }
 
     private static func askForPermission() {

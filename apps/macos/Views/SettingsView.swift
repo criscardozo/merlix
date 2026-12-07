@@ -32,6 +32,7 @@ private struct GeneralPane: View {
     @AppStorage(SidebarMetrics.textSizeKey, store: .merlix) private var sidebarTextSize = 13.0
     @AppStorage(TrackpadGestures.swipeKey, store: .merlix) private var swipeSidebar = true
     @AppStorage(TrackpadGestures.pinchKey, store: .merlix) private var pinchZoom = true
+    @AppStorage(MenuBarIcon.enabledKey, store: .merlix) private var menuBarIcon = true
 
     var body: some View {
         Form {
@@ -106,6 +107,16 @@ private struct GeneralPane: View {
                 Text("Trackpad")
             } footer: {
                 Text("Swipe with two fingers over the sidebar or the bar above the terminal; over the terminal itself, sideways scrolling stays with the terminal. Pinch out to zoom a pane, in to show every pane again.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            }
+
+            Section {
+                Toggle("Show Merlix in the menu bar", isOn: $menuBarIcon)
+            } header: {
+                Text("Menu bar")
+            } footer: {
+                Text("The cat shows how many sessions need you, and its menu jumps to any session.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }
