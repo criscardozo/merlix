@@ -33,6 +33,7 @@ private struct GeneralPane: View {
     @AppStorage(TrackpadGestures.swipeKey, store: .merlix) private var swipeSidebar = true
     @AppStorage(TrackpadGestures.pinchKey, store: .merlix) private var pinchZoom = true
     @AppStorage(MenuBarIcon.enabledKey, store: .merlix) private var menuBarIcon = true
+    @AppStorage(GlobalHotKey.key, store: .merlix) private var globalHotKey = ""
 
     var body: some View {
         Form {
@@ -117,6 +118,25 @@ private struct GeneralPane: View {
                 Text("Menu bar")
             } footer: {
                 Text("The cat shows how many sessions need you, and its menu jumps to any session.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            }
+
+            Section {
+                LabeledContent("Show or hide Merlix") {
+                    ShortcutRecorder(combo: KeyCombo.decode(globalHotKey)) { combo in
+                        globalHotKey = combo?.encoded ?? ""
+                    }
+                }
+                if let failure = GlobalHotKey.shared.failure {
+                    Label(failure, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .font(.callout)
+                }
+            } header: {
+                Text("Global shortcut")
+            } footer: {
+                Text("Works from any app: it brings Merlix forward, or hides it when it is already in front.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }

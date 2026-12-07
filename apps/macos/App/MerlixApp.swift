@@ -62,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Notifier.shared.setUp()
         ScreenCapture.removeOld()
         MenuBarIcon.shared.start()
+        GlobalHotKey.shared.start()
         appearanceObservation = NSApp.observe(\.effectiveAppearance) { _, _ in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { Self.appearanceDidChange() }
