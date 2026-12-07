@@ -1,11 +1,12 @@
 import SwiftUI
 
 /// ⇧⌘P: jump to any session or run a command by typing part of its name.
-/// ⌘P: the sessions alone.
+/// ⌘P: the sessions alone. Tab switches sessions between sidebar and activity order.
 struct CommandPalette: View {
     let sessionsOnly: Bool
     @Environment(Workspace.self) private var workspace
     @AppStorage("sidebarVisible", store: .merlix) private var sidebarVisible = true
+    @AppStorage("paletteActivityOrder", store: .merlix) private var byActivity = false
     @State private var query = ""
     @State private var highlighted = 0
     @FocusState private var focused: Bool
@@ -21,16 +22,29 @@ struct CommandPalette: View {
     var body: some View {
         let items = filtered
         VStack(spacing: 0) {
-            TextField(sessionsOnly ? "Go to session" : "Search sessions and commands", text: $query)
-                .textFieldStyle(.plain)
-                .font(.system(size: 15))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .focused($focused)
-                .onSubmit { run(items) }
-                .onKeyPress(.downArrow) { move(1, in: items); return .handled }
-                .onKeyPress(.upArrow) { move(-1, in: items); return .handled }
-                .onKeyPress(.escape) { dismiss(); return .handled }
+            HStack(spacing: 8) {
+                TextField(sessionsOnly ? "Go to session" : "Search sessions and commands", text: $query)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 15))
+                    .focused($focused)
+                    .onSubmit { run(items) }
+                    .onKeyPress(.downArrow) { move(1, in: items); return .handled }
+                    .onKeyPress(.upArrow) { move(-1, in: items); return .handled }
+                    .onKeyPress(.escape) { dismiss(); return .handled }
+                    .onKeyPress(.tab) { toggleOrder(); return .handled }
+                Button(action: toggleOrder) {
+                    Text(byActivity ? "By Activity" : "Sidebar Order")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(.primary.opacity(0.07)))
+                }
+                .buttonStyle(.plain)
+                .help("Sessions in sidebar order or by activity (Tab)")
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             Divider()
             ScrollViewReader { proxy in
                 ScrollView {
@@ -94,7 +108,8 @@ struct CommandPalette: View {
     }
 
     private var allItems: [Item] {
-        var items = workspace.orderedSessions.map { session in
+        let sessions = byActivity ? workspace.sessionsByActivity : workspace.orderedSessions
+        var items = sessions.map { session in
             Item(
                 id: session.id.uuidString,
                 title: session.displayName,
@@ -149,11 +164,12 @@ struct CommandPalette: View {
     private var filtered: [Item] {
         let needle = query.lowercased().filter { !$0.isWhitespace }
         guard !needle.isEmpty else { return allItems }
-        return allItems
-            .compactMap { item -> (Item, Int)? in
-                Self.score(needle, in: "\(item.title) \(item.detail)".lowercased()).map { (item, $0) }
+        // Equal scores keep the list's own order (sidebar or activity).
+        return allItems.enumerated()
+            .compactMap { index, item -> (Item, Int, Int)? in
+                Self.score(needle, in: "\(item.title) \(item.detail)".lowercased()).map { (item, $0, index) }
             }
-            .sorted { $0.1 > $1.1 }
+            .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.2 < $1.2 }
             .map(\.0)
     }
 
@@ -171,6 +187,11 @@ struct CommandPalette: View {
             index = haystack.index(after: found)
         }
         return score
+    }
+
+    private func toggleOrder() {
+        byActivity.toggle()
+        highlighted = 0
     }
 
     private func move(_ step: Int, in items: [Item]) {

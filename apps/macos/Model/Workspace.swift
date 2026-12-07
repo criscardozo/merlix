@@ -77,6 +77,15 @@ final class Workspace {
         orderedProjects.flatMap { sessions(in: $0) }
     }
 
+    /// Sessions by what most wants you, most recent first within each kind.
+    var sessionsByActivity: [Session] {
+        orderedSessions.enumerated().sorted { a, b in
+            if a.element.activityRank != b.element.activityRank { return a.element.activityRank < b.element.activityRank }
+            if a.element.lastActivity != b.element.lastActivity { return a.element.lastActivity > b.element.lastActivity }
+            return a.offset < b.offset
+        }.map(\.element)
+    }
+
     var needsYouCount: Int {
         sessions.filter { $0.status == .needsYou }.count
     }

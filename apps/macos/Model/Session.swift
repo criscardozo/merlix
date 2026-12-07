@@ -103,6 +103,16 @@ final class Session: Identifiable {
         self.claudeDirectory = claudeDirectory
     }
 
+    /// Activity order: needs you, finished unseen, working, then the rest.
+    var activityRank: Int {
+        switch status {
+        case .needsYou: 0
+        case .done where unread: 1
+        case .working: 2
+        case .done, .idle: 3
+        }
+    }
+
     var isClaude: Bool { command == "claude" }
 
     /// What to type into the shell. Claude gets Merlix's hook settings and a
