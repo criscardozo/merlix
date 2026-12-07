@@ -509,7 +509,15 @@ final class Workspace {
             initialInput: session.startCommand.isEmpty ? nil : "clear && \(session.startCommand)\n",
             environment: ClaudeHooks.shared.environment(for: session.id))
         session.surfaceView = surface
-        session.paneHost = PaneHost(surface)
+        let host = PaneHost(surface)
+        host.onLayoutChange = { [weak session, weak host] in
+            guard let session, let host else { return }
+            session.paneCount = host.surfaces.count
+            session.zoomed = host.isZoomed
+        }
+        session.paneHost = host
+        session.paneCount = 1
+        session.zoomed = false
         session.isRunning = true
         session.lastActivity = .now
     }
@@ -519,6 +527,14 @@ final class Workspace {
     func splitSelected(_ direction: SplitDirection) {
         guard let session = selectedSession, let surface = session.activeSurface else { return }
         split(surface, in: session, direction: direction)
+    }
+
+    /// Shows the active pane alone, or all of them again.
+    func toggleZoomSelected() {
+        guard let session = selectedSession, let host = session.paneHost, let surface = session.activeSurface,
+              host.isZoomed || host.surfaces.count > 1
+        else { return NSSound.beep() }
+        host.toggleZoom(surface)
     }
 
     /// A shell beside `surface`, in `directory` or else the folder that terminal is in.
@@ -549,6 +565,8 @@ final class Workspace {
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
+        // Back in its place first, so Undo Close knows where it was.
+        host.unzoom()
         if let place = host.position(of: surface) {
             let directory = surface.pwd ?? project(for: session)?.path ?? NSHomeDirectory()
             remember(.pane(ClosedPane(sessionID: session.id, directory: directory, anchor: place.anchor, direction: place.direction)))
@@ -755,6 +773,7 @@ final class Workspace {
             guard let session, let view else { return }
             split(view, in: session, direction: direction)
         case .gotoSplit(let target):
+            session?.paneHost?.unzoom()
             guard let view, let next = session?.paneHost?.neighbour(of: view, toward: target) else { return }
             next.window?.makeFirstResponder(next)
         case .resizeSplit(let direction, let amount):
@@ -762,6 +781,9 @@ final class Workspace {
             session?.paneHost?.resize(view, toward: direction, by: CGFloat(amount))
         case .equalizeSplits:
             session?.paneHost?.equalize()
+        case .toggleZoom:
+            guard let view, let host = session?.paneHost else { return }
+            host.toggleZoom(view)
         }
     }
 

@@ -11,12 +11,56 @@ final class PaneHost: NSView {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// Every surface, in reading order: left to right, top to bottom.
-    var surfaces: [TerminalSurfaceView] { Self.leaves(of: self) }
+    /// The pane shown alone over the others, which stay laid out underneath.
+    private(set) weak var zoomed: TerminalSurfaceView?
+    /// Holds the zoomed pane's place in the splits.
+    private var zoomPlaceholder: NSView?
 
-    private static func leaves(of view: NSView) -> [TerminalSurfaceView] {
+    var isZoomed: Bool { zoomed != nil }
+
+    /// Called after panes open, close or zoom.
+    var onLayoutChange: (() -> Void)?
+
+    /// The single surface or the outermost split.
+    private var root: NSView? { subviews.first { $0 !== zoomed } }
+
+    /// Every surface, in reading order: left to right, top to bottom.
+    var surfaces: [TerminalSurfaceView] { root.map(leaves) ?? [] }
+
+    private func leaves(of view: NSView) -> [TerminalSurfaceView] {
+        if view === zoomPlaceholder, let zoomed { return [zoomed] }
         if let surface = view as? TerminalSurfaceView { return [surface] }
         return view.subviews.flatMap(leaves)
+    }
+
+    func toggleZoom(_ surface: TerminalSurfaceView) {
+        if isZoomed { unzoom() } else { zoom(surface) }
+    }
+
+    private func zoom(_ surface: TerminalSurfaceView) {
+        guard surfaces.count > 1, let split = surface.superview as? NSSplitView, let root else { return }
+        let hadFocus = window?.firstResponder === surface
+        let placeholder = NSView()
+        replace(surface, in: split, with: placeholder)
+        root.isHidden = true
+        place(surface, in: self)
+        zoomed = surface
+        zoomPlaceholder = placeholder
+        if hadFocus { window?.makeFirstResponder(surface) }
+        onLayoutChange?()
+    }
+
+    /// Puts the zoomed pane back in its place; any change to the splits starts with this.
+    func unzoom() {
+        guard let surface = zoomed, let placeholder = zoomPlaceholder, let split = placeholder.superview else { return }
+        let hadFocus = window?.firstResponder === surface
+        surface.removeFromSuperview()
+        zoomed = nil
+        zoomPlaceholder = nil
+        replace(placeholder, in: split, with: surface)
+        root?.isHidden = false
+        if hadFocus { window?.makeFirstResponder(surface) }
+        onLayoutChange?()
     }
 
     /// The pane beside `surface` and which side of it `surface` is on, so a
@@ -27,13 +71,14 @@ final class PaneHost: NSView {
         let first = index == 0
         let siblingIndex = first ? index + 1 : index - 1
         guard split.arrangedSubviews.indices.contains(siblingIndex) else { return nil }
-        let leaves = Self.leaves(of: split.arrangedSubviews[siblingIndex])
-        guard let anchor = first ? leaves.first : leaves.last else { return nil }
+        let beside = leaves(of: split.arrangedSubviews[siblingIndex])
+        guard let anchor = first ? beside.first : beside.last else { return nil }
         let direction: SplitDirection = split.isVertical ? (first ? .left : .right) : (first ? .up : .down)
         return (anchor, direction)
     }
 
     func split(_ target: TerminalSurfaceView, adding surface: TerminalSurfaceView, direction: SplitDirection) {
+        unzoom()
         guard let parent = target.superview else { return }
         let split = PaneSplitView()
         split.isVertical = direction == .right || direction == .left
@@ -42,13 +87,16 @@ final class PaneHost: NSView {
         for view in ordered { split.addArrangedSubview(view) }
         split.layoutSubtreeIfNeeded()
         split.equalize()
+        onLayoutChange?()
     }
 
     /// Takes a surface out; its sibling grows into the space it leaves.
     func remove(_ surface: TerminalSurfaceView) {
+        unzoom()
         guard let split = surface.superview as? NSSplitView else { return }
         split.removeArrangedSubview(surface)
         surface.removeFromSuperview()
+        defer { onLayoutChange?() }
         guard split.arrangedSubviews.count == 1, let survivor = split.arrangedSubviews.first,
               let parent = split.superview
         else { return }
@@ -85,6 +133,7 @@ final class PaneHost: NSView {
 
     /// Moves the nearest divider that runs across `direction` by `amount` points.
     func resize(_ surface: TerminalSurfaceView, toward direction: SplitTarget, by amount: CGFloat) {
+        unzoom()
         let vertical = direction == .left || direction == .right
         var child: NSView = surface
         while let split = child.superview as? NSSplitView {

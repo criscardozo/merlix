@@ -83,6 +83,9 @@ final class Session: Identifiable {
 
     /// Bumped when the session is restarted, so the window shows the new terminal.
     var generation = 0
+    /// How many panes it has and whether one is zoomed, for the menus and card header.
+    var paneCount = 1
+    var zoomed = false
 
     /// The find bar over this session's terminal; nil while it is closed.
     var search: SearchState?

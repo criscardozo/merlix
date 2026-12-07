@@ -31,6 +31,7 @@ nonisolated enum TerminalEvent: Sendable {
     case gotoSplit(SplitTarget)
     case resizeSplit(SplitTarget, amount: Int)
     case equalizeSplits
+    case toggleZoom
 }
 
 nonisolated enum SplitDirection: Sendable {
@@ -376,6 +377,8 @@ final class GhosttyRuntime {
             decoded = .surface(.resizeSplit(target, amount: Int(resize.amount)))
         case GHOSTTY_ACTION_EQUALIZE_SPLITS:
             decoded = .surface(.equalizeSplits)
+        case GHOSTTY_ACTION_TOGGLE_SPLIT_ZOOM:
+            decoded = .surface(.toggleZoom)
         case GHOSTTY_ACTION_SECURE_INPUT:
             let on: Bool? = switch action.action.secure_input {
             case GHOSTTY_SECURE_INPUT_ON: true

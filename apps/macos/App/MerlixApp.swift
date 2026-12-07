@@ -165,6 +165,10 @@ struct MerlixCommands: Commands {
                 .keyboardShortcut("d", modifiers: [.command, .shift])
             Button("Equalize Splits") { Workspace.shared.selectedSession?.paneHost?.equalize() }
                 .keyboardShortcut("=", modifiers: [.command, .control])
+            Button(Workspace.shared.selectedSession?.zoomed == true ? "Unzoom Pane" : "Zoom Pane") {
+                Workspace.shared.toggleZoomSelected()
+            }
+                .keyboardShortcut(.return, modifiers: [.command, .shift])
             Button("Capture Screen…") {
                 if let session = Workspace.shared.selectedSession { ScreenCapture.capture(into: session) }
             }

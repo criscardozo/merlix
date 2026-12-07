@@ -153,6 +153,7 @@ struct CommandPalette: View {
                 Item(id: "split-right", title: "Split Right", detail: "⌘D") { workspace.splitSelected(.right) },
                 Item(id: "split-down", title: "Split Down", detail: "⇧⌘D") { workspace.splitSelected(.down) },
                 Item(id: "equalize", title: "Equalize Splits", detail: "⌃⌘=") { selected.paneHost?.equalize() },
+                Item(id: "zoom", title: selected.zoomed ? "Unzoom Pane" : "Zoom Pane", detail: "⇧⌘↩") { workspace.toggleZoomSelected() },
                 Item(id: "close", title: "Close Session or Pane", detail: "⌘W") { workspace.closeSelectedSession() },
                 Item(id: "unread", title: selected.unread ? "Mark as Read" : "Mark as Unread", detail: "⌥⌘U") {
                     workspace.toggleUnread(selected)
