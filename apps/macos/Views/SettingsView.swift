@@ -30,6 +30,8 @@ private struct GeneralPane: View {
     @AppStorage(PaneSettings.dimKey, store: .merlix) private var dimPanes = true
     @AppStorage(PaneSettings.dimAmountKey, store: .merlix) private var dimAmount = 0.3
     @AppStorage(SidebarMetrics.textSizeKey, store: .merlix) private var sidebarTextSize = 13.0
+    @AppStorage(TrackpadGestures.swipeKey, store: .merlix) private var swipeSidebar = true
+    @AppStorage(TrackpadGestures.pinchKey, store: .merlix) private var pinchZoom = true
 
     var body: some View {
         Form {
@@ -93,6 +95,17 @@ private struct GeneralPane: View {
                 Text("Panes")
             } footer: {
                 Text("Dividers you drag stay where you put them; Equalize Splits (⌃⌘=) balances them all again. The outline and dimming show while a session has more than one pane.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            }
+
+            Section {
+                Toggle("Swipe sideways to show or hide the sidebar", isOn: $swipeSidebar)
+                Toggle("Pinch a pane to zoom it", isOn: $pinchZoom)
+            } header: {
+                Text("Trackpad")
+            } footer: {
+                Text("Swipe with two fingers over the sidebar or the bar above the terminal; over the terminal itself, sideways scrolling stays with the terminal. Pinch out to zoom a pane, in to show every pane again.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }

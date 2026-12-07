@@ -80,6 +80,7 @@ struct WindowConfigurator: NSViewRepresentable {
             window.titlebarAppearsTransparent = true
             window.styleMask.insert(.fullSizeContentView)
             window.isMovableByWindowBackground = false
+            TrackpadGestures.attach(to: window)
             // AppKit lays the title bar out again (and sometimes rebuilds it)
             // on many occasions, such as becoming key. Check after every window
             // update; centreTrafficLights only writes when something moved.
