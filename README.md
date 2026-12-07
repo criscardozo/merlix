@@ -40,7 +40,12 @@ It is named after Merlí, a black cat.
   volume), and can make rows that need you bounce or scroll their message.
 - **Sessions that pick up where they left off.** Each Claude session keeps its
   conversation id, so reopening Merlix resumes every conversation. Restart All Sessions
-  (Session menu) does the same without quitting, say after a Claude Code update.
+  (Session menu) does the same without quitting, say after a Claude Code update. Restart
+  Merlix When Idle waits until no session is working, then restarts Merlix (to pick up a
+  new build, for instance) and starts again the sessions that were running.
+- **In the menu bar.** A cat in the menu bar shows how many sessions need you; its menu
+  lists every session with its state and takes you to one. A global shortcut, recorded in
+  Settings › General, shows or hides Merlix from any app. The cat can be turned off.
 - **Getting around.** Jump to the next session that needs you (⇧⌘A), go back and forward
   through the sessions and panes you visited (⌥⌘[ and ⌥⌘]), and bring back a session or
   pane closed in the last two minutes (⇧⌘T), with Claude's conversation resumed. Go to
@@ -66,7 +71,11 @@ It is named after Merlí, a black cat.
   (background, text, cursor and colours), in a light and a dark row with a search field,
   and a preview of the terminal in the chosen font, size and colours.
 - **Terminal comforts.** Find (⌘F), go to a session (⌘P), a command palette (⇧⌘P, with ⌃J/⌃K or ⌃N/⌃P to move), file drop,
-  secure input at password prompts, and Look Up.
+  secure input at password prompts, and Look Up. Insert Path (⌃⌘I) picks one of the
+  project's files, recent ones first, and types its escaped path at the cursor.
+- **Your own shortcuts.** Settings › Shortcuts lists Merlix's menu commands, filterable
+  by name; record, clear or reset any of them, with a warning when a key is used twice.
+  Keys typed in a terminal follow your Ghostty config first.
 - **Files.** A panel with the project's files (⌥⌘B), kept current as Claude changes them,
   and a small editor with syntax colours from your terminal theme. Files open in the panel
   or in tabs beside the terminal, with line numbers. ⌘-click a path Claude prints to open
@@ -118,8 +127,8 @@ it until the submodule changes.
 
 ## Customising
 
-- **Settings (⌘,):** layout, sidebar text size, panes (balancing, outline, dimming), trackpad gestures, terminal font, size and light and dark themes, alerts per state
-  (indicator, notification, Dock badge, sound, in-app banners, motion), permissions and
+- **Settings (⌘,):** layout, sidebar text size, panes (balancing, outline, dimming), trackpad gestures, the menu bar cat, a global show/hide shortcut, terminal font, size and light and dark themes, alerts per state
+  (indicator, notification, Dock badge, sound, in-app banners, motion), menu shortcuts, permissions and
   Claude Code hooks.
 - **Start at launch:** sessions start the first time you open them. Settings › General can
   start them all when Merlix opens, or a single project can from its menu in the sidebar.
@@ -130,7 +139,7 @@ it until the submodule changes.
 
 | Path | What |
 |---|---|
-| `apps/macos/App/` | App entry point, menus, notifications |
+| `apps/macos/App/` | App entry point, menus and their shortcuts, menu bar icon, global shortcut, restart, notifications |
 | `apps/macos/Ghostty/` | The only code that touches the libghostty C API: runtime, surface view, clipboard, secure input |
 | `apps/macos/Model/` | Projects, sessions, status rules, the Claude hooks listener and installer, transcripts, project files, syntax colours, icons, usage, persistence |
 | `apps/macos/Views/` | Sidebar, terminal card, panes, tabs, files panel and editor, find bar, command palette, settings |
