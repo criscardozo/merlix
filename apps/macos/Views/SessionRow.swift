@@ -7,11 +7,16 @@ struct SessionRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(session.displayName)
-                .fontWeight(session.unread ? .semibold : .regular)
-                .lineLimit(1)
-                .truncationMode(.tail)
-            if session.muted { MutedMark() }
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 10) {
+                    Text(session.displayName)
+                        .fontWeight(session.unread ? .semibold : .regular)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    if session.muted { MutedMark() }
+                }
+                StatusLine(session: session)
+            }
             Spacer(minLength: 4)
             StatusIcon(status: session.status, unread: session.unread)
                 .frame(width: 15, height: 15)
@@ -19,12 +24,37 @@ struct SessionRow: View {
         .font(.system(size: 13))
         .opacity(session.isRunning || selected ? 1 : 0.55)
         .padding(.horizontal, 10)
-        .frame(height: 30)
+        .frame(height: StatusLine.shows(session) ? 42 : 30)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(.primary.opacity(selected ? 0.1 : hovering ? 0.04 : 0)))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+    }
+}
+
+/// Under the name of a session that needs you or stopped on an error: why, and about what.
+struct StatusLine: View {
+    let session: Session
+
+    static func shows(_ session: Session) -> Bool {
+        (session.status == .needsYou || session.status == .error)
+            && (session.statusKind != nil || session.statusMessage != nil)
+    }
+
+    var body: some View {
+        if Self.shows(session) {
+            let message = session.statusMessage?.replacingOccurrences(of: "\n", with: " ")
+            let kind = Text(session.statusKind ?? "")
+                .foregroundStyle(session.status == .error ? Color.red : Color.orange)
+            let separator = session.statusKind != nil && message != nil ? " · " : ""
+            let rest = Text(separator + (message ?? "")).foregroundStyle(.secondary)
+            Text("\(kind)\(rest)")
+                .font(.system(size: 11))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help([session.statusKind, session.statusMessage].compactMap { $0 }.joined(separator: "\n"))
+        }
     }
 }
 

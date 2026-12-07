@@ -676,8 +676,9 @@ final class Workspace {
         case .notification(let title, let body):
             // Hooks already report permission prompts and questions, with more detail.
             guard let session, !session.hooksActive else { return }
-            set(session, to: .needsYou)
-            if !isVisible(session), !session.muted {
+            let wasWaiting = session.status == .needsYou
+            set(session, to: .needsYou, message: body.isEmpty ? nil : body)
+            if !wasWaiting, !isVisible(session), !session.muted {
                 Notifier.shared.post(title: title.isEmpty ? session.displayName : title, body: body, sessionID: session.id)
             }
         case .bell:
@@ -862,7 +863,10 @@ final class Workspace {
             needsYou(session, subtitle: Self.permissionSubtitle(event.toolName), body: event.detail ?? event.message ?? "")
         case "Notification":
             switch event.notificationType {
-            case "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input":
+            case "elicitation_url_dialog":
+                // An MCP server asking you to sign in or confirm something in the browser.
+                needsYou(session, subtitle: "Wants you to open a link", body: event.message ?? "")
+            case "elicitation_dialog", "agent_needs_input":
                 needsYou(session, subtitle: "Needs your input", body: event.message ?? "Has a question for you")
             default:
                 // permission_prompt duplicates PermissionRequest; idle_prompt
@@ -873,10 +877,11 @@ final class Workspace {
             set(session, to: .done)
         case "StopFailure":
             let wasFailed = session.status == .error
-            set(session, to: .error)
+            let kind = Self.errorSubtitle(event.error)
+            set(session, to: .error, kind: kind, message: event.lastMessage)
             if !wasFailed, !isVisible(session), !session.muted {
                 let title = project(for: session)?.name ?? session.displayName
-                Notifier.shared.post(title: title, subtitle: Self.errorSubtitle(event.error), body: event.lastMessage ?? "", sessionID: session.id)
+                Notifier.shared.post(title: title, subtitle: kind, body: event.lastMessage ?? "", sessionID: session.id)
             }
         default:
             break
@@ -900,7 +905,7 @@ final class Workspace {
 
     private func needsYou(_ session: Session, subtitle: String, body: String) {
         let wasWaiting = session.status == .needsYou
-        set(session, to: .needsYou)
+        set(session, to: .needsYou, kind: subtitle, message: body.isEmpty ? nil : body)
         if !wasWaiting, !isVisible(session), !session.muted {
             let title = project(for: session)?.name ?? session.displayName
             Notifier.shared.post(title: title, subtitle: subtitle, body: body, sessionID: session.id)
@@ -933,7 +938,12 @@ final class Workspace {
         }
     }
 
-    private func set(_ session: Session, to status: SessionStatus) {
+    /// `kind` and `message` say why a session needs you or stopped; a newer
+    /// request replaces them even when the status stays the same.
+    private func set(_ session: Session, to status: SessionStatus, kind: String? = nil, message: String? = nil) {
+        let blocked = status == .needsYou || status == .error
+        session.statusKind = blocked ? kind : nil
+        session.statusMessage = blocked ? message : nil
         guard session.status != status else { return }
         session.status = status
         session.lastActivity = .now

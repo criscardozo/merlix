@@ -54,6 +54,10 @@ final class Session: Identifiable {
     var title: String?
     var pwd: String?
     var status: SessionStatus = .idle
+    /// While it needs you or stopped on an error: why ("Wants to run a command",
+    /// "Hit the rate limit") and about what (the command, Claude's error text).
+    var statusKind: String?
+    var statusMessage: String?
     /// Something happened the user has not looked at yet.
     var unread = false
     /// No notifications and not counted in the Dock badge.

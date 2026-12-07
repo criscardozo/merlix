@@ -111,7 +111,8 @@ struct SidebarView: View {
                 dragging = .project(project.id)
                 return NSItemProvider.merlixItem()
             }
-            .onDrop(of: [.merlixItem], delegate: dropDelegate(.project(project.id), height: Self.rowHeight))
+            .onDrop(of: [.merlixItem], delegate: dropDelegate(
+                .project(project.id), height: sessions.first.map(StatusLine.shows) == true ? 44 : Self.rowHeight))
         ForEach(sessions.dropFirst()) { session in
             SessionRow(session: session, selected: session.id == workspace.selectedSessionID)
                 .padding(.leading, 26)
@@ -445,11 +446,16 @@ private struct ProjectRow<Menu: View>: View {
     var body: some View {
         HStack(spacing: 9) {
             ProjectIconView(project: project, size: 18)
-            Text(project.name)
-                .fontWeight(session?.unread == true ? .semibold : .regular)
-                .lineLimit(1)
-                .truncationMode(.tail)
-            if session?.muted == true { MutedMark() }
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 9) {
+                    Text(project.name)
+                        .fontWeight(session?.unread == true ? .semibold : .regular)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    if session?.muted == true { MutedMark() }
+                }
+                if let session { StatusLine(session: session) }
+            }
             Spacer(minLength: 4)
             // Only working, done and needs-you show; "…" takes the spot on hover.
             ZStack {
@@ -465,7 +471,7 @@ private struct ProjectRow<Menu: View>: View {
         .opacity(session?.isRunning == true || selected || hovering ? 1 : 0.6)
         .padding(.leading, 8)
         .padding(.trailing, 4)
-        .frame(height: 32)
+        .frame(height: session.map(StatusLine.shows) == true ? 44 : 32)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(.primary.opacity(selected ? 0.1 : hovering ? 0.04 : 0)))

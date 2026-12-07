@@ -238,9 +238,9 @@ private struct StatusSummary: View {
     var body: some View {
         let label: String? = switch session.status {
         case .working: "Working"
-        case .needsYou: "Needs you"
+        case .needsYou: session.statusKind ?? "Needs you"
         case .done: "Done"
-        case .error: "Error"
+        case .error: session.statusKind ?? "Error"
         case .idle: nil
         }
         let style: AnyShapeStyle = switch session.status {
@@ -252,6 +252,8 @@ private struct StatusSummary: View {
             Text(label)
                 .font(.system(size: 12))
                 .foregroundStyle(style)
+                .lineLimit(1)
+                .help(session.statusMessage ?? "")
         }
     }
 }
