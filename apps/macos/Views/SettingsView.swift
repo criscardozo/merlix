@@ -223,7 +223,7 @@ private struct TerminalPane: View {
             } header: {
                 Text("Colours")
             } footer: {
-                Text("macOS switches between them with its appearance. Your own themes, in ~/.config/ghostty/themes, come first.")
+                Text("macOS switches between them with its appearance. Your own themes, in ~/.config/ghostty/themes, come first. A search lists every match in both rows.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }
@@ -369,8 +369,9 @@ private struct ThemeSearchField: View {
 }
 
 /// The themes for one appearance as a strip of cards, Ghostty's own choice first.
-/// Themes are sorted into light and dark by their background; one picked by
-/// hand for the other appearance still shows here.
+/// Themes are sorted into light and dark by their background; a search lists
+/// every match in both rows, so any theme can go on either side, and the theme
+/// picked always shows.
 private struct ThemeRow: View {
     let title: String
     let dark: Bool
@@ -456,8 +457,9 @@ private struct ThemeRow: View {
 
     private var matching: [ThemePreview] {
         library.themes.filter { preview in
-            (preview.isDark == dark || preview.name == theme)
-                && (query.isEmpty || preview.name.localizedStandardContains(query))
+            query.isEmpty
+                ? preview.isDark == dark || preview.name == theme
+                : preview.name.localizedStandardContains(query)
         }
     }
 }
