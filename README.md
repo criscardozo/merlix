@@ -54,7 +54,12 @@ It is named after Merlí, a black cat.
 - **Screen capture.** The camera button above the terminal captures a region, or a window
   after pressing Space, and pastes it into the session, where Claude attaches the image.
   Merlix hides while you pick. Needs Screen Recording permission (Settings › Permissions).
-- **Terminal comforts.** Splits (⌘D, ⇧⌘D), find (⌘F), go to a session (⌘P), a command palette (⇧⌘P, with ⌃J/⌃K or ⌃N/⌃P to move), file drop,
+- **Panes.** Split right (⌘D), down (⇧⌘D) or across the longer side (⌥⇧⌘D), zoom one
+  pane to fill the card (⇧⌘↩), or use the faint buttons in the card header. Panes balance
+  themselves as they open and close, but dividers you drag stay put. The active pane has a
+  thin accent edge and the others dim (Settings › General). Splits, their sizes and each
+  pane's folder come back when you reopen Merlix or restart a session.
+- **Terminal comforts.** Find (⌘F), go to a session (⌘P), a command palette (⇧⌘P, with ⌃J/⌃K or ⌃N/⌃P to move), file drop,
   secure input at password prompts, and Look Up.
 - **Files.** A panel with the project's files (⌥⌘B), kept current as Claude changes them,
   and a small editor with syntax colours from your terminal theme. Files open in the panel
@@ -107,7 +112,7 @@ it until the submodule changes.
 
 ## Customising
 
-- **Settings (⌘,):** layout, terminal font, size and light and dark themes, alerts per state
+- **Settings (⌘,):** layout, panes (balancing, outline, dimming), terminal font, size and light and dark themes, alerts per state
   (indicator, notification, Dock badge, sound, in-app banners, motion), permissions and
   Claude Code hooks.
 - **Start at launch:** sessions start the first time you open them. Settings › General can
