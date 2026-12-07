@@ -124,6 +124,8 @@ private struct DetailCard: View {
         let fill = Color(red: background.red, green: background.green, blue: background.blue)
             .opacity(background.opacity)
         let shape = RoundedRectangle(cornerRadius: flush ? 0 : 10, style: .continuous)
+        let root = workspace.selectedSession.flatMap { workspace.project(for: $0) }?.path
+        let files = ProjectFiles.shared
 
         VStack(spacing: 0) {
             HStack(spacing: 0) {
@@ -131,6 +133,9 @@ private struct DetailCard: View {
                     SessionTabs()
                 } else {
                     CardHeader(session: workspace.selectedSession)
+                }
+                if let session = workspace.selectedSession, root.flatMap(files.activeFile(in:)) == nil {
+                    PaneControls(session: session)
                 }
                 CaptureButton()
                 FilesToggle()
@@ -146,8 +151,6 @@ private struct DetailCard: View {
             Rectangle()
                 .fill(.separator)
                 .frame(height: 1)
-            let root = workspace.selectedSession.flatMap { workspace.project(for: $0) }?.path
-            let files = ProjectFiles.shared
             if let root, !(files.tabs[root] ?? []).isEmpty {
                 FileTabStrip(root: root)
                     .frame(height: 30)
@@ -229,6 +232,51 @@ private struct CardHeader: View {
         }
         .font(.system(size: 13))
         .padding(.horizontal, 16)
+    }
+}
+
+/// Faint buttons for the selected session's panes: split right and down, and
+/// with more than one pane, zoom and close the active one.
+private struct PaneControls: View {
+    @Environment(Workspace.self) private var workspace
+    let session: Session
+
+    var body: some View {
+        HStack(spacing: 0) {
+            PaneButton(symbol: "square.split.2x1", label: "Split Right", shortcut: "⌘D") { workspace.splitSelected(.right) }
+            PaneButton(symbol: "square.split.1x2", label: "Split Down", shortcut: "⇧⌘D") { workspace.splitSelected(.down) }
+            if session.paneCount > 1 {
+                PaneButton(
+                    symbol: session.zoomed ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                    label: session.zoomed ? "Unzoom Pane" : "Zoom Pane", shortcut: "⇧⌘↩"
+                ) { workspace.toggleZoomSelected() }
+                // The first pane runs the session, so closing it closes the session, as ⌘W does.
+                PaneButton(symbol: "xmark", label: "Close Pane", shortcut: "⌘W") { workspace.closeSelectedSession() }
+            }
+        }
+        .padding(.trailing, 6)
+    }
+}
+
+private struct PaneButton: View {
+    let symbol: String
+    let label: String
+    let shortcut: String
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .frame(width: 24, height: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 12))
+        .foregroundStyle(hovered ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
+        .onHover { hovered = $0 }
+        .help("\(label) (\(shortcut))")
+        .accessibilityLabel(label)
     }
 }
 
