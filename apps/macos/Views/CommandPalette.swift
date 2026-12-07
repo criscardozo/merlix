@@ -32,6 +32,15 @@ struct CommandPalette: View {
                     .onKeyPress(.upArrow) { move(-1, in: items); return .handled }
                     .onKeyPress(.escape) { dismiss(); return .handled }
                     .onKeyPress(.tab) { toggleOrder(); return .handled }
+                    .onKeyPress(phases: [.down, .repeat]) { press in
+                        guard press.modifiers.subtracting(.capsLock) == .control else { return .ignored }
+                        switch press.characters {
+                        case "j", "n": move(1, in: items)
+                        case "k", "p": move(-1, in: items)
+                        default: return .ignored
+                        }
+                        return .handled
+                    }
                 Button(action: toggleOrder) {
                     Text(byActivity ? "By Activity" : "Sidebar Order")
                         .font(.system(size: 11, weight: .medium))
