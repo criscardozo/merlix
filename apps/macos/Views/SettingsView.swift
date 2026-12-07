@@ -139,9 +139,17 @@ private struct TerminalPane: View {
     private let monospaced = TerminalSettings.installedMonospacedFamilies()
     private let ghosttyFont = TerminalSettings.ghosttyFontFamily()
     private let ghosttyTheme = TerminalSettings.ghosttyTheme()
+    private let configuredFont = TerminalSettings.configuredFont()
 
     var body: some View {
         Form {
+            Section("Preview") {
+                TerminalPreview(
+                    family: fontFamily.isEmpty ? configuredFont.family : fontFamily,
+                    size: fontSize > 0 ? fontSize : configuredFont.size ?? 13,
+                    dark: colorScheme == .dark)
+            }
+
             Section("Font") {
                 Picker("Font", selection: choice) {
                     Text(ghosttyFont.map { "Same as Ghostty (\($0))" } ?? "Same as Ghostty").tag("")
@@ -170,11 +178,6 @@ private struct TerminalPane: View {
                         }
                     }
                 }
-
-                Text("The quick brown fox → 0O 1lI {}[] != =>")
-                    .font(fontFamily.isEmpty ? .system(size: 13, design: .monospaced) : .custom(fontFamily, size: 13))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             Section {
@@ -242,6 +245,68 @@ private struct TerminalPane: View {
         Binding(
             get: { fontSize == 0 },
             set: { fontSize = $0 ? 0 : 15 })
+    }
+}
+
+/// A few lines of a terminal in the chosen font and size and the colours on
+/// screen now, so a change shows before going back to a session.
+private struct TerminalPreview: View {
+    let family: String?
+    let size: Double
+    let dark: Bool
+
+    var body: some View {
+        // The live colours, which follow the config files too; the cursor comes from the theme file.
+        let colors = GhosttyRuntime.shared.background
+        let cursor = ThemeLibrary.shared.theme(named: TerminalSettings.themeName(dark: dark))?.cursorColor ?? colors.foreground
+        Text(sample(colors, cursor: cursor))
+            .font(font)
+            .lineSpacing(size * 0.2)
+            .lineLimit(5)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color(red: colors.red, green: colors.green, blue: colors.blue)))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.12)))
+            .padding(.vertical, 2)
+            .accessibilityLabel("Terminal preview")
+    }
+
+    private var font: Font {
+        if let family, NSFont(name: family, size: size) != nil || NSFontManager.shared.availableMembers(ofFontFamily: family) != nil {
+            return .custom(family, fixedSize: size)
+        }
+        return .system(size: size, design: .monospaced)
+    }
+
+    private func sample(_ colors: TerminalBackground, cursor: TerminalColor) -> AttributedString {
+        func ansi(_ index: Int) -> Color {
+            let color = colors.palette.indices.contains(index) ? colors.palette[index] : colors.foreground
+            return Color(red: color.red, green: color.green, blue: color.blue)
+        }
+        let text = Color(red: colors.foreground.red, green: colors.foreground.green, blue: colors.foreground.blue)
+        let lines: [[(String, Color)]] = [
+            [("~/merlix ", ansi(4)), ("main ", ansi(5)), ("❯ ", ansi(2)), ("git status --short", text)],
+            [(" M ", ansi(3)), ("apps/macos/Views/SettingsView.swift", text)],
+            [("?? ", ansi(1)), ("notes.md", text), ("  # 0O 1lI {}[] != =>", ansi(8))],
+            [("❯ ", ansi(2)), ("make build ", text), ("✓ ", ansi(2)), ("0 warnings", ansi(6))],
+            [("❯ ", ansi(2)), ("█", Color(red: cursor.red, green: cursor.green, blue: cursor.blue))],
+        ]
+        var result = AttributedString()
+        for (index, line) in lines.enumerated() {
+            for (part, color) in line {
+                var run = AttributedString(part)
+                run.foregroundColor = color
+                result += run
+            }
+            if index < lines.count - 1 { result += AttributedString("\n") }
+        }
+        return result
     }
 }
 
@@ -797,6 +862,20 @@ enum TerminalSettings {
             let value = parts[1].trimmingCharacters(in: CharacterSet(charactersIn: "\""))
             return value.isEmpty ? nil : value
         }.last
+    }
+
+    /// The font the terminal uses before Settings: Ghostty's files, then Merlix's ghostty.conf.
+    static func configuredFont() -> (family: String?, size: Double?) {
+        let files = ghosttyConfigFiles + [GhosttyRuntime.overridesURL]
+        return (lastValue(of: "font-family", in: files), lastValue(of: "font-size", in: files).flatMap(Double.init))
+    }
+
+    /// The theme in use for one appearance: the one picked here, else the config files'.
+    static func themeName(dark: Bool) -> String? {
+        let picked = UserDefaults.merlix.string(forKey: dark ? darkThemeKey : lightThemeKey) ?? ""
+        if !picked.isEmpty { return picked }
+        let configured = configuredTheme()
+        return dark ? configured.dark : configured.light
     }
 
     /// ~/.config/ghostty/themes, where Ghostty looks for the user's own themes.
