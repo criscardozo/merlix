@@ -121,6 +121,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct MerlixCommands: Commands {
     @AppStorage("sidebarVisible", store: .merlix) private var sidebarVisible = true
     @AppStorage("filesVisible", store: .merlix) private var filesVisible = false
+    /// Settings › Shortcuts; read here so the menus change as soon as one is recorded.
+    @AppStorage(Shortcuts.key, store: .merlix) private var shortcuts = ""
+
+    private func key(_ action: MenuAction) -> KeyboardShortcut? {
+        Shortcuts(shortcuts)[action]?.keyboardShortcut
+    }
 
     // Items whose state depends on the workspace are never disabled: SwiftUI
     // can leave a command's disabled state stale, and a disabled item also
@@ -131,80 +137,86 @@ struct MerlixCommands: Commands {
         }
         CommandGroup(replacing: .sidebar) {
             Button(sidebarVisible ? "Hide Sidebar" : "Show Sidebar") { sidebarVisible.toggle() }
-                .keyboardShortcut("s", modifiers: [.command, .control])
+                .keyboardShortcut(key(.toggleSidebar))
             Button(filesVisible ? "Hide Files" : "Show Files") { filesVisible.toggle() }
-                .keyboardShortcut("b", modifiers: [.command, .option])
+                .keyboardShortcut(key(.toggleFiles))
         }
         CommandGroup(replacing: .saveItem) {
             // ⌘W closes the session even when the terminal does not have focus,
             // instead of closing the only window and quitting.
             Button("Save File") { ProjectFiles.shared.currentFile?.saveOrAlert() }
-                .keyboardShortcut("s")
+                .keyboardShortcut(key(.saveFile))
                 .disabled(ProjectFiles.shared.currentFile?.isDirty != true)
             Button("Close") { Workspace.shared.closeSelectedSession() }
-                .keyboardShortcut("w")
+                .keyboardShortcut(key(.close))
         }
         CommandGroup(replacing: .newItem) {
             Button("New Session") { Workspace.shared.addSessionItem() }
-                .keyboardShortcut("n")
+                .keyboardShortcut(key(.newSession))
             Button("New Shell") { Workspace.shared.addSessionItem(command: "") }
-                .keyboardShortcut("n", modifiers: [.command, .option])
+                .keyboardShortcut(key(.newShell))
             Button(Workspace.shared.reopenTitle ?? "Undo Close Session") {
                 if !Workspace.shared.reopenClosed() { NSSound.beep() }
             }
-                .keyboardShortcut("t", modifiers: [.command, .shift])
+                .keyboardShortcut(key(.undoClose))
             Divider()
             Button("Add Project…") { Workspace.shared.addProjectWithPanel() }
-                .keyboardShortcut("o", modifiers: [.command, .shift])
+                .keyboardShortcut(key(.addProject))
         }
         CommandGroup(after: .pasteboard) {
             Divider()
             Button("Find…") { Self.find(.showFindInterface, terminal: "start_search") }
-                .keyboardShortcut("f")
+                .keyboardShortcut(key(.findInTerminal))
             Button("Find Next") { Self.find(.nextMatch, terminal: "navigate_search:next") }
-                .keyboardShortcut("g")
+                .keyboardShortcut(key(.findNext))
             Button("Find Previous") { Self.find(.previousMatch, terminal: "navigate_search:previous") }
-                .keyboardShortcut("g", modifiers: [.command, .shift])
+                .keyboardShortcut(key(.findPrevious))
         }
         CommandMenu("Session") {
             Button("Go to Session…") { Workspace.shared.togglePalette(.sessions) }
-                .keyboardShortcut("p")
+                .keyboardShortcut(key(.goToSession))
             Button("Command Palette…") { Workspace.shared.togglePalette() }
-                .keyboardShortcut("p", modifiers: [.command, .shift])
+                .keyboardShortcut(key(.commandPalette))
             Divider()
             Button("Split Right") { Workspace.shared.splitSelected(.right) }
-                .keyboardShortcut("d")
+                .keyboardShortcut(key(.splitRight))
             Button("Split Down") { Workspace.shared.splitSelected(.down) }
-                .keyboardShortcut("d", modifiers: [.command, .shift])
-            // ⌥⌘D shows and hides the Dock everywhere in macOS.
+                .keyboardShortcut(key(.splitDown))
             Button("Split Best Fit") { Workspace.shared.splitSelectedBestFit() }
-                .keyboardShortcut("d", modifiers: [.command, .option, .shift])
+                .keyboardShortcut(key(.splitBestFit))
             Button("Equalize Splits") { Workspace.shared.selectedSession?.paneHost?.equalize() }
-                .keyboardShortcut("=", modifiers: [.command, .control])
+                .keyboardShortcut(key(.equalizeSplits))
             Button(Workspace.shared.selectedSession?.zoomed == true ? "Unzoom Pane" : "Zoom Pane") {
                 Workspace.shared.toggleZoomSelected()
             }
-                .keyboardShortcut(.return, modifiers: [.command, .shift])
+                .keyboardShortcut(key(.zoomPane))
             Button("Insert Path…") { Workspace.shared.togglePalette(.paths) }
-                .keyboardShortcut("i", modifiers: [.command, .control])
+                .keyboardShortcut(key(.insertPath))
             Button("Capture Screen…") {
                 if let session = Workspace.shared.selectedSession { ScreenCapture.capture(into: session) }
             }
+                .keyboardShortcut(key(.captureScreen))
             Divider()
             Button(Workspace.shared.selectedSession?.unread == true ? "Mark as Read" : "Mark as Unread") {
                 if let session = Workspace.shared.selectedSession { Workspace.shared.toggleUnread(session) } else { NSSound.beep() }
             }
-                .keyboardShortcut("u", modifiers: [.command, .option])
+                .keyboardShortcut(key(.markUnread))
             Button(Workspace.shared.selectedSession?.muted == true ? "Unmute Session" : "Mute Session") {
                 if let session = Workspace.shared.selectedSession { Workspace.shared.toggleMuted(session) } else { NSSound.beep() }
             }
+                .keyboardShortcut(key(.mute))
             Button("Restart Session") {
                 if let session = Workspace.shared.selectedSession { Workspace.shared.requestRestart(session) }
             }
+                .keyboardShortcut(key(.restartSession))
             Button("Restart All Sessions…") { Workspace.shared.restartRunningSessions() }
+                .keyboardShortcut(key(.restartAll))
+            // Read here rather than in the binding, so the checkmark follows it.
+            let armed = Workspace.shared.relaunchArmed
             Toggle("Restart Merlix When Idle", isOn: Binding(
-                get: { Workspace.shared.relaunchArmed },
+                get: { armed },
                 set: { _ in Workspace.shared.toggleRelaunchWhenIdle() }))
+                .keyboardShortcut(key(.restartWhenIdle))
             Divider()
             ForEach(1...9, id: \.self) { index in
                 Button("Session \(index)") { Workspace.shared.selectSession(at: index) }
@@ -212,15 +224,15 @@ struct MerlixCommands: Commands {
             }
             Divider()
             Button("Previous Session") { Workspace.shared.selectSession(at: -1) }
-                .keyboardShortcut("[", modifiers: [.command, .shift])
+                .keyboardShortcut(key(.previousSession))
             Button("Next Session") { Workspace.shared.selectSession(at: -2) }
-                .keyboardShortcut("]", modifiers: [.command, .shift])
+                .keyboardShortcut(key(.nextSession))
             Button("Next Session Needing Attention") { Workspace.shared.selectNextNeedingAttention() }
-                .keyboardShortcut("a", modifiers: [.command, .shift])
+                .keyboardShortcut(key(.nextNeedingAttention))
             Button("Back") { Workspace.shared.goBack() }
-                .keyboardShortcut("[", modifiers: [.command, .option])
+                .keyboardShortcut(key(.back))
             Button("Forward") { Workspace.shared.goForward() }
-                .keyboardShortcut("]", modifiers: [.command, .option])
+                .keyboardShortcut(key(.forward))
         }
     }
 

@@ -12,10 +12,106 @@ struct SettingsView: View {
                 .tabItem { Label("Terminal", systemImage: "terminal") }
             AlertsPane()
                 .tabItem { Label("Alerts", systemImage: "bell.badge") }
+            ShortcutsPane()
+                .tabItem { Label("Shortcuts", systemImage: "keyboard") }
             PermissionsPane()
                 .tabItem { Label("Permissions", systemImage: "lock.shield") }
         }
         .frame(width: 620)
+    }
+}
+
+/// Merlix's menu shortcuts, each one recordable or clearable. Ghostty's own
+/// keybindings still come first while a terminal has focus.
+private struct ShortcutsPane: View {
+    @AppStorage(Shortcuts.key, store: .merlix) private var stored = ""
+    @State private var query = ""
+
+    var body: some View {
+        let shortcuts = Shortcuts(stored)
+        let actions = MenuAction.allCases.filter { matches($0.title) || matches($0.menu) }
+        let fixed = FixedShortcut.all.filter { matches($0.title) }
+        Form {
+            Section {
+                ThemeSearchField(text: $query, prompt: "Filter by name")
+            }
+            Section {
+                ForEach(actions) { action in
+                    row(action, in: shortcuts)
+                }
+                if actions.isEmpty {
+                    Text("No commands match").foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Menu commands")
+            } footer: {
+                Text("Keys typed in a terminal go to Ghostty first: a key your Ghostty config binds (⌘D splits, ⌘F finds) does that there whatever the menu says, and terminal keys are set in the Ghostty config, not here.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            }
+            if !fixed.isEmpty {
+                Section("Set by macOS and Merlix") {
+                    ForEach(fixed) { item in
+                        LabeledContent(item.title) {
+                            Text(item.label).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            Section {
+                HStack {
+                    Spacer()
+                    Button("Reset All") { stored = "" }
+                        .disabled(stored.isEmpty)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(height: 560)
+        .onChange(of: stored) { Shortcuts.refreshMenus() }
+    }
+
+    private func matches(_ text: String) -> Bool {
+        query.isEmpty || text.localizedStandardContains(query.trimmingCharacters(in: .whitespaces))
+    }
+
+    private func row(_ action: MenuAction, in shortcuts: Shortcuts) -> some View {
+        let conflicts = shortcuts.conflicts(of: action)
+        return LabeledContent {
+            HStack(spacing: 6) {
+                if shortcuts.isCustom(action) {
+                    Button {
+                        var updated = shortcuts
+                        updated.set(action.defaultCombo, for: action)
+                        stored = updated.encoded
+                    } label: {
+                        Image(systemName: "arrow.uturn.backward")
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help(action.defaultCombo.map { "Back to \($0.label)" } ?? "Back to no shortcut")
+                    .accessibilityLabel("Reset to default")
+                }
+                ShortcutRecorder(combo: shortcuts[action]) { combo in
+                    var updated = shortcuts
+                    updated.set(combo, for: action)
+                    stored = updated.encoded
+                }
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(action.title)
+                if !conflicts.isEmpty {
+                    Label("Also used by \(conflicts.formatted(.list(type: .and)))", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                } else {
+                    Text(action.menu + " menu")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
     }
 }
 
@@ -48,7 +144,7 @@ private struct GeneralPane: View {
             } header: {
                 Text("Layout")
             } footer: {
-                Text("⌃⌘S and the sidebar button switch between Sidebar and the hidden layout chosen here.")
+                Text(Shortcuts.help("The sidebar button", .toggleSidebar) + " switches between Sidebar and the hidden layout chosen here.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }
@@ -96,7 +192,7 @@ private struct GeneralPane: View {
             } header: {
                 Text("Panes")
             } footer: {
-                Text("Dividers you drag stay where you put them; Equalize Splits (⌃⌘=) balances them all again. The outline and dimming show while a session has more than one pane.")
+                Text("Dividers you drag stay where you put them; \(Shortcuts.help("Equalize Splits", .equalizeSplits)) balances them all again. The outline and dimming show while a session has more than one pane.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }
@@ -378,12 +474,13 @@ private struct TerminalPreview: View {
 /// Filters both rows of theme cards.
 private struct ThemeSearchField: View {
     @Binding var text: String
+    var prompt = "Search themes"
 
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
-            TextField("Search themes", text: $text)
+            TextField(prompt, text: $text)
                 .textFieldStyle(.plain)
             if !text.isEmpty {
                 Button {

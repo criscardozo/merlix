@@ -75,7 +75,7 @@ struct FilesPanel: View {
                 if file.isDirty {
                     Button("Save") { _ = save(file) }
                         .controlSize(.small)
-                        .help("Save (⌘S)")
+                        .help(Shortcuts.help("Save", .saveFile))
                         .accessibilityLabel("Save")
                 }
                 iconButton("arrow.up.left.and.arrow.down.right", help: "Open in Tab") { files.openInTab(file) }

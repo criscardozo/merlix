@@ -245,15 +245,15 @@ private struct PaneControls: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            PaneButton(symbol: "square.split.2x1", label: "Split Right", shortcut: "⌘D") { workspace.splitSelected(.right) }
-            PaneButton(symbol: "square.split.1x2", label: "Split Down", shortcut: "⇧⌘D") { workspace.splitSelected(.down) }
+            PaneButton(symbol: "square.split.2x1", label: "Split Right", action: .splitRight) { workspace.splitSelected(.right) }
+            PaneButton(symbol: "square.split.1x2", label: "Split Down", action: .splitDown) { workspace.splitSelected(.down) }
             if session.paneCount > 1 {
                 PaneButton(
                     symbol: session.zoomed ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                    label: session.zoomed ? "Unzoom Pane" : "Zoom Pane", shortcut: "⇧⌘↩"
+                    label: session.zoomed ? "Unzoom Pane" : "Zoom Pane", action: .zoomPane
                 ) { workspace.toggleZoomSelected() }
                 // The first pane runs the session, so closing it closes the session, as ⌘W does.
-                PaneButton(symbol: "xmark", label: "Close Pane", shortcut: "⌘W") { workspace.closeSelectedSession() }
+                PaneButton(symbol: "xmark", label: "Close Pane", action: .close) { workspace.closeSelectedSession() }
             }
         }
         .padding(.trailing, 6)
@@ -263,12 +263,13 @@ private struct PaneControls: View {
 private struct PaneButton: View {
     let symbol: String
     let label: String
-    let shortcut: String
-    let action: () -> Void
+    /// Whose shortcut the tooltip names.
+    let action: MenuAction
+    let perform: () -> Void
     @State private var hovered = false
 
     var body: some View {
-        Button(action: action) {
+        Button(action: perform) {
             Image(systemName: symbol)
                 .frame(width: 24, height: 24)
                 .contentShape(Rectangle())
@@ -277,7 +278,7 @@ private struct PaneButton: View {
         .font(.system(size: 12))
         .foregroundStyle(hovered ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
         .onHover { hovered = $0 }
-        .help("\(label) (\(shortcut))")
+        .help(Shortcuts.help(label, action))
         .accessibilityLabel(label)
     }
 }
@@ -324,7 +325,7 @@ struct SidebarToggle: View {
         .buttonStyle(.plain)
         .font(.system(size: 14))
         .foregroundStyle(.secondary)
-        .help(sidebarVisible ? "Hide Sidebar (⌃⌘S)" : "Show Sidebar (⌃⌘S)")
+        .help(Shortcuts.help(sidebarVisible ? "Hide Sidebar" : "Show Sidebar", .toggleSidebar))
         .accessibilityLabel(sidebarVisible ? "Hide Sidebar" : "Show Sidebar")
     }
 }
@@ -420,7 +421,7 @@ struct FilesToggle: View {
         .buttonStyle(.plain)
         .font(.system(size: 14))
         .foregroundStyle(filesVisible ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-        .help(filesVisible ? "Hide Files (⌥⌘B)" : "Show Files (⌥⌘B)")
+        .help(Shortcuts.help(filesVisible ? "Hide Files" : "Show Files", .toggleFiles))
         .accessibilityLabel(filesVisible ? "Hide Files" : "Show Files")
     }
 }

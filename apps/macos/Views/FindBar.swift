@@ -32,10 +32,10 @@ struct FindBar: View {
             }
             Group {
                 Button { navigate("previous") } label: { Image(systemName: "chevron.up") }
-                    .help("Previous Match (⇧⌘G)")
+                    .help(Shortcuts.help("Previous Match", .findPrevious))
                     .accessibilityLabel("Previous Match")
                 Button { navigate("next") } label: { Image(systemName: "chevron.down") }
-                    .help("Next Match (⌘G)")
+                    .help(Shortcuts.help("Next Match", .findNext))
                     .accessibilityLabel("Next Match")
                 Button { close() } label: { Image(systemName: "xmark") }
                     .help("Close (Esc)")

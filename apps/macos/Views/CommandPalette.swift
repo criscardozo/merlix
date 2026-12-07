@@ -150,45 +150,47 @@ struct CommandPalette: View {
         }
         if sessionsOnly { return items }
         let selected = workspace.selectedSession
+        let shortcuts = Shortcuts.current
         items += [
-            Item(id: "new", title: "New Session", detail: "⌘N") { workspace.addSessionItem() },
-            Item(id: "shell", title: "New Shell", detail: "⌥⌘N") { workspace.addSessionItem(command: "") },
-            Item(id: "project", title: "Add Project…", detail: "⇧⌘O") { workspace.addProjectWithPanel() },
-            Item(id: "sidebar", title: sidebarVisible ? "Hide Sidebar" : "Show Sidebar", detail: "⌃⌘S") {
+            Item(id: "new", title: "New Session", detail: shortcuts.label(.newSession)) { workspace.addSessionItem() },
+            Item(id: "shell", title: "New Shell", detail: shortcuts.label(.newShell)) { workspace.addSessionItem(command: "") },
+            Item(id: "project", title: "Add Project…", detail: shortcuts.label(.addProject)) { workspace.addProjectWithPanel() },
+            Item(id: "sidebar", title: sidebarVisible ? "Hide Sidebar" : "Show Sidebar", detail: shortcuts.label(.toggleSidebar)) {
                 sidebarVisible.toggle()
             },
-            Item(id: "attention", title: "Next Session Needing Attention", detail: "⇧⌘A") {
+            Item(id: "attention", title: "Next Session Needing Attention", detail: shortcuts.label(.nextNeedingAttention)) {
                 workspace.selectNextNeedingAttention()
             },
-            Item(id: "back", title: "Back", detail: "⌥⌘[") { workspace.goBack() },
-            Item(id: "forward", title: "Forward", detail: "⌥⌘]") { workspace.goForward() },
+            Item(id: "back", title: "Back", detail: shortcuts.label(.back)) { workspace.goBack() },
+            Item(id: "forward", title: "Forward", detail: shortcuts.label(.forward)) { workspace.goForward() },
         ]
         if let title = workspace.reopenTitle {
-            items.append(Item(id: "reopen", title: title, detail: "⇧⌘T") {
+            items.append(Item(id: "reopen", title: title, detail: shortcuts.label(.undoClose)) {
                 if !workspace.reopenClosed() { NSSound.beep() }
             })
         }
         if let selected {
             items += [
-                Item(id: "find", title: "Find…", detail: "⌘F") { selected.activeSurface?.performBinding("start_search") },
-                Item(id: "split-right", title: "Split Right", detail: "⌘D") { workspace.splitSelected(.right) },
-                Item(id: "split-down", title: "Split Down", detail: "⇧⌘D") { workspace.splitSelected(.down) },
-                Item(id: "split-fit", title: "Split Best Fit", detail: "⌥⇧⌘D") { workspace.splitSelectedBestFit() },
-                Item(id: "equalize", title: "Equalize Splits", detail: "⌃⌘=") { selected.paneHost?.equalize() },
-                Item(id: "zoom", title: selected.zoomed ? "Unzoom Pane" : "Zoom Pane", detail: "⇧⌘↩") { workspace.toggleZoomSelected() },
-                Item(id: "close", title: "Close Session or Pane", detail: "⌘W") { workspace.closeSelectedSession() },
-                Item(id: "unread", title: selected.unread ? "Mark as Read" : "Mark as Unread", detail: "⌥⌘U") {
+                Item(id: "find", title: "Find…", detail: shortcuts.label(.findInTerminal)) { selected.activeSurface?.performBinding("start_search") },
+                Item(id: "split-right", title: "Split Right", detail: shortcuts.label(.splitRight)) { workspace.splitSelected(.right) },
+                Item(id: "split-down", title: "Split Down", detail: shortcuts.label(.splitDown)) { workspace.splitSelected(.down) },
+                Item(id: "split-fit", title: "Split Best Fit", detail: shortcuts.label(.splitBestFit)) { workspace.splitSelectedBestFit() },
+                Item(id: "equalize", title: "Equalize Splits", detail: shortcuts.label(.equalizeSplits)) { selected.paneHost?.equalize() },
+                Item(id: "zoom", title: selected.zoomed ? "Unzoom Pane" : "Zoom Pane", detail: shortcuts.label(.zoomPane)) { workspace.toggleZoomSelected() },
+                Item(id: "close", title: "Close Session or Pane", detail: shortcuts.label(.close)) { workspace.closeSelectedSession() },
+                Item(id: "unread", title: selected.unread ? "Mark as Read" : "Mark as Unread", detail: shortcuts.label(.markUnread)) {
                     workspace.toggleUnread(selected)
                 },
-                Item(id: "mute", title: selected.muted ? "Unmute Session" : "Mute Session") { workspace.toggleMuted(selected) },
-                Item(id: "restart", title: "Restart Session") { workspace.requestRestart(selected) },
-                Item(id: "insert-path", title: "Insert Path…", detail: "⌃⌘I") { workspace.togglePalette(.paths) },
-                Item(id: "capture", title: "Capture Screen…") { ScreenCapture.capture(into: selected) },
+                Item(id: "mute", title: selected.muted ? "Unmute Session" : "Mute Session", detail: shortcuts.label(.mute)) { workspace.toggleMuted(selected) },
+                Item(id: "restart", title: "Restart Session", detail: shortcuts.label(.restartSession)) { workspace.requestRestart(selected) },
+                Item(id: "insert-path", title: "Insert Path…", detail: shortcuts.label(.insertPath)) { workspace.togglePalette(.paths) },
+                Item(id: "capture", title: "Capture Screen…", detail: shortcuts.label(.captureScreen)) { ScreenCapture.capture(into: selected) },
             ]
         }
         items += [
-            Item(id: "restart-all", title: "Restart All Sessions…") { workspace.restartRunningSessions() },
-            Item(id: "relaunch", title: workspace.relaunchArmed ? "Cancel Restart When Idle" : "Restart Merlix When Idle") {
+            Item(id: "restart-all", title: "Restart All Sessions…", detail: shortcuts.label(.restartAll)) { workspace.restartRunningSessions() },
+            Item(id: "relaunch", title: workspace.relaunchArmed ? "Cancel Restart When Idle" : "Restart Merlix When Idle",
+                 detail: shortcuts.label(.restartWhenIdle)) {
                 workspace.toggleRelaunchWhenIdle()
             },
             Item(id: "reload", title: "Reload Terminal Settings", detail: "⇧⌘,") {
