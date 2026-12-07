@@ -111,6 +111,9 @@ struct CommandPalette: View {
             Item(id: "sidebar", title: sidebarVisible ? "Hide Sidebar" : "Show Sidebar", detail: "⌃⌘S") {
                 sidebarVisible.toggle()
             },
+            Item(id: "attention", title: "Next Session Needing Attention", detail: "⇧⌘A") {
+                workspace.selectNextNeedingAttention()
+            },
             Item(id: "back", title: "Back", detail: "⌥⌘[") { workspace.goBack() },
             Item(id: "forward", title: "Forward", detail: "⌥⌘]") { workspace.goForward() },
         ]

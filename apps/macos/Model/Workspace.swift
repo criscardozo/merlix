@@ -324,6 +324,18 @@ final class Workspace {
         select(ordered[index].id)
     }
 
+    /// The next session that needs you, counting on from the selected one in
+    /// sidebar order; failing that, the next one that finished unseen.
+    func selectNextNeedingAttention() {
+        let ordered = orderedSessions
+        let start = ordered.firstIndex { $0.id == selectedSessionID }.map { $0 + 1 } ?? 0
+        let candidates = (ordered[start...] + ordered[..<start]).filter { $0.id != selectedSessionID }
+        guard let next = candidates.first(where: { $0.status == .needsYou })
+            ?? candidates.first(where: { $0.status == .done && $0.unread })
+        else { return NSSound.beep() }
+        select(next.id)
+    }
+
     func rename(_ session: Session, to name: String) {
         session.name = name.trimmingCharacters(in: .whitespaces)
         save()

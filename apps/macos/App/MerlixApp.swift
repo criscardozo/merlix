@@ -180,6 +180,8 @@ struct MerlixCommands: Commands {
                 .keyboardShortcut("[", modifiers: [.command, .shift])
             Button("Next Session") { Workspace.shared.selectSession(at: -2) }
                 .keyboardShortcut("]", modifiers: [.command, .shift])
+            Button("Next Session Needing Attention") { Workspace.shared.selectNextNeedingAttention() }
+                .keyboardShortcut("a", modifiers: [.command, .shift])
             Button("Back") { Workspace.shared.goBack() }
                 .keyboardShortcut("[", modifiers: [.command, .option])
                 .disabled(!Workspace.shared.canGoBack)
