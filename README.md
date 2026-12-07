@@ -6,7 +6,7 @@
 
 <p align="center">
   Your Claude Code sessions in one native macOS window, grouped by project,<br>
-  each with a live status: working, needs you, or done.
+  each with a live status: working, needs you, done, or stopped on an error.
 </p>
 
 <p align="center">
@@ -28,10 +28,16 @@ It is named after Merlí, a black cat.
 
 - **Live status per session.** Claude Code reports through hooks: a prompt or a tool
   call means *working*, a permission request or a question means *needs you*, the end
-  of a turn means *done*. The Dock badge counts the sessions that need you.
-- **Notifications with context.** When a session you are not looking at needs you, the
+  of a turn means *done*, and a turn cut short by an API error (rate limit, sign-in,
+  overloaded) means *error*. A session that needs you or failed says why under its name
+  in the sidebar: the kind of request and what it is about. The Dock badge counts the
+  sessions that need you.
+- **Alerts with context.** When a session you are not looking at needs you, the
   notification says what for: the question and its options, the command to run, the
-  file to edit.
+  file to edit. While Merlix is in front it comes as a small banner inside the window
+  instead, which takes you to the session. Settings › Alerts chooses, for each state,
+  the sidebar indicator, the notification, the Dock badge and a sound (with its own
+  volume), and can make rows that need you bounce or scroll their message.
 - **Sessions that pick up where they left off.** Each Claude session keeps its
   conversation id, so reopening Merlix resumes every conversation. Restart All Sessions
   (Session menu) does the same without quitting, say after a Claude Code update.
@@ -40,7 +46,7 @@ It is named after Merlí, a black cat.
   pane closed in the last two minutes (⇧⌘T), with Claude's conversation resumed. Go to
   Session (⌘P) can list sessions by activity, the ones waiting for you first.
 - **Unread and muted.** Mark a session as unread (⌥⌘U) to come back to it later, or mute
-  one: no notifications, and left out of the Dock badge.
+  one: no notifications, banners or sounds, and left out of the Dock badge.
 - **Projects and groups.** Groups are collapsible labels; projects and groups reorder by
   drag and drop. Icons come from the project folder (`icon.png`, favicons, an Xcode app
   icon), its GitHub owner, or an initial.
@@ -101,7 +107,8 @@ it until the submodule changes.
 
 ## Customising
 
-- **Settings (⌘,):** layout, terminal font, size and light and dark themes, notifications and
+- **Settings (⌘,):** layout, terminal font, size and light and dark themes, alerts per state
+  (indicator, notification, Dock badge, sound, in-app banners, motion), permissions and
   Claude Code hooks.
 - **Start at launch:** sessions start the first time you open them. Settings › General can
   start them all when Merlix opens, or a single project can from its menu in the sidebar.
