@@ -15,10 +15,10 @@ struct SessionRow: View {
                         .truncationMode(.tail)
                     if session.muted { MutedMark() }
                 }
-                StatusLine(session: session)
+                StatusLine(session: session, animated: true)
             }
             Spacer(minLength: 4)
-            StatusIcon(status: session.status, unread: session.unread)
+            StatusIcon(status: session.status, unread: session.unread, animated: true)
                 .frame(width: 15, height: 15)
         }
         .font(.system(size: 13))
@@ -36,6 +36,10 @@ struct SessionRow: View {
 /// Under the name of a session that needs you or stopped on an error: why, and about what.
 struct StatusLine: View {
     let session: Session
+    /// Scrolls a message too long for the row, if Settings › Alerts asks for it.
+    var animated = false
+    @AppStorage(BlockedAnimation.key, store: .merlix) private var animation = BlockedAnimation.none.rawValue
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static func shows(_ session: Session) -> Bool {
         (session.status == .needsYou || session.status == .error)
@@ -49,11 +53,18 @@ struct StatusLine: View {
                 .foregroundStyle(session.status == .error ? Color.red : Color.orange)
             let separator = session.statusKind != nil && message != nil ? " · " : ""
             let rest = Text(separator + (message ?? "")).foregroundStyle(.secondary)
-            Text("\(kind)\(rest)")
-                .font(.system(size: 11))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .help([session.statusKind, session.statusMessage].compactMap { $0 }.joined(separator: "\n"))
+            let line = Text("\(kind)\(rest)")
+            Group {
+                if animated, !reduceMotion, animation == BlockedAnimation.marquee.rawValue {
+                    Marquee { line }
+                } else {
+                    line
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            }
+            .font(.system(size: 11))
+            .help([session.statusKind, session.statusMessage].compactMap { $0 }.joined(separator: "\n"))
         }
     }
 }
@@ -74,6 +85,10 @@ struct MutedMark: View {
 struct StatusIcon: View {
     let status: SessionStatus
     let unread: Bool
+    /// Bounces while it needs you, if Settings › Alerts asks for it.
+    var animated = false
+    @AppStorage(BlockedAnimation.key, store: .merlix) private var animation = BlockedAnimation.none.rawValue
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(AlertState.needsYou.indicatorKey, store: .merlix) private var needsYouShown = true
     @AppStorage(AlertState.error.indicatorKey, store: .merlix) private var errorShown = true
     @AppStorage(AlertState.done.indicatorKey, store: .merlix) private var doneShown = true
@@ -82,6 +97,8 @@ struct StatusIcon: View {
     var body: some View {
         if shown {
             icon
+                .modifier(Bounce(active: animated && !reduceMotion && status == .needsYou
+                    && animation == BlockedAnimation.bounce.rawValue))
                 .accessibilityElement()
                 .accessibilityLabel(label)
         }
@@ -145,6 +162,74 @@ struct StatusIcon: View {
         case .idle:
             Color.clear
         }
+    }
+}
+
+/// A short hop every couple of seconds.
+private struct Bounce: ViewModifier {
+    let active: Bool
+
+    func body(content: Content) -> some View {
+        if active {
+            content.keyframeAnimator(initialValue: 0.0, repeating: true) { view, y in
+                view.offset(y: y)
+            } keyframes: { _ in
+                KeyframeTrack {
+                    CubicKeyframe(-4, duration: 0.18)
+                    CubicKeyframe(0, duration: 0.2)
+                    CubicKeyframe(-1.5, duration: 0.12)
+                    CubicKeyframe(0, duration: 0.14)
+                    LinearKeyframe(0, duration: 1.8)
+                }
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// One line that scrolls sideways, round and round, when it does not fit.
+struct Marquee<Content: View>: View {
+    @ViewBuilder let content: Content
+    @State private var textWidth: CGFloat = 0
+    @State private var boxWidth: CGFloat = 0
+    @State private var scrolling = false
+    private let gap: CGFloat = 32
+    private let speed: CGFloat = 28
+
+    var body: some View {
+        let overflow = textWidth > boxWidth + 1
+        content
+            .lineLimit(1)
+            .hidden()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boxWidth = $0 }
+            .background(alignment: .leading) {
+                content
+                    .fixedSize()
+                    .hidden()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
+            }
+            .overlay(alignment: .leading) {
+                // A second copy follows the first, so the loop has no jump.
+                HStack(spacing: gap) {
+                    content
+                    if overflow { content }
+                }
+                .fixedSize()
+                .offset(x: scrolling ? -(textWidth + gap) : 0)
+            }
+            .clipped()
+            .task(id: overflow ? textWidth : 0) {
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { scrolling = false }
+                guard overflow else { return }
+                try? await Task.sleep(for: .seconds(1.5))
+                withAnimation(.linear(duration: (textWidth + gap) / speed).repeatForever(autoreverses: false)) {
+                    scrolling = true
+                }
+            }
     }
 }
 

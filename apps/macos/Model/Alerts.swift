@@ -53,6 +53,7 @@ enum AlertState: String, CaseIterable, Identifiable {
         var defaults: [String: Any] = [
             AlertSound.volumeKey: 0.6, AlertSound.unseenOnlyKey: true,
             BannerPosition.enabledKey: true, BannerPosition.key: BannerPosition.topTrailing.rawValue,
+            BlockedAnimation.key: BlockedAnimation.none.rawValue,
         ]
         for state in allCases {
             defaults[state.indicatorKey] = true
@@ -90,6 +91,23 @@ enum BannerPosition: String, CaseIterable, Identifiable {
     }
 
     var isTop: Bool { self == .topLeading || self == .top || self == .topTrailing }
+}
+
+/// How sidebar rows that need you catch the eye. Nothing moves while Reduce Motion is on.
+enum BlockedAnimation: String, CaseIterable, Identifiable {
+    case none, bounce, marquee
+
+    static let key = "blockedRowAnimation"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .none: "None"
+        case .bounce: "Bounce the icon"
+        case .marquee: "Scroll the message"
+        }
+    }
 }
 
 /// The sounds that come with macOS, played at Merlix's own volume.

@@ -454,13 +454,13 @@ private struct ProjectRow<Menu: View>: View {
                         .truncationMode(.tail)
                     if session?.muted == true { MutedMark() }
                 }
-                if let session { StatusLine(session: session) }
+                if let session { StatusLine(session: session, animated: true) }
             }
             Spacer(minLength: 4)
             // Only working, done and needs-you show; "…" takes the spot on hover.
             ZStack {
                 if let session, !hovering {
-                    StatusIcon(status: session.status, unread: session.unread)
+                    StatusIcon(status: session.status, unread: session.unread, animated: true)
                         .frame(width: 15, height: 15)
                 }
                 MoreButton(visible: hovering, menu: menu)

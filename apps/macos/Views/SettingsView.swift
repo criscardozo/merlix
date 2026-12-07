@@ -270,6 +270,7 @@ private struct AlertsPane: View {
     @AppStorage(AlertSound.unseenOnlyKey, store: .merlix) private var unseenOnly = true
     @AppStorage(BannerPosition.enabledKey, store: .merlix) private var banners = true
     @AppStorage(BannerPosition.key, store: .merlix) private var bannerPosition = BannerPosition.topTrailing.rawValue
+    @AppStorage(BlockedAnimation.key, store: .merlix) private var blockedAnimation = BlockedAnimation.none.rawValue
 
     var body: some View {
         Form {
@@ -335,6 +336,18 @@ private struct AlertsPane: View {
                 Text("In-app notifications")
             } footer: {
                 Text("For the states with Notification ticked, a small banner instead of a macOS notification. Click it to go to the session.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            }
+
+            Section {
+                Picker("Sessions that need you", selection: $blockedAnimation) {
+                    ForEach(BlockedAnimation.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+            } header: {
+                Text("Motion")
+            } footer: {
+                Text("In the sidebar. The message scrolls only when it is too long to fit. Nothing moves while Reduce Motion is on in System Settings › Accessibility › Display.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }
