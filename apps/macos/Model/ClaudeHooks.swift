@@ -20,6 +20,10 @@ struct HookEvent {
     /// What the tool call is about, for a notification: the question and its
     /// options, the command, the file or the URL.
     let detail: String?
+    /// StopFailure's error type ("rate_limit", "authentication_failed"…).
+    let error: String?
+    /// Stop: Claude's last reply. StopFailure: the error text shown in the conversation.
+    let lastMessage: String?
 }
 
 /// A tiny HTTP endpoint on 127.0.0.1 that Claude Code's http hooks post to.
@@ -190,7 +194,9 @@ final class ClaudeHooks {
             cwd: json["cwd"] as? String,
             reason: json["reason"] as? String,
             source: json["source"] as? String,
-            detail: Self.describe(tool: json["tool_name"] as? String, input: json["tool_input"] as? [String: Any])))
+            detail: Self.describe(tool: json["tool_name"] as? String, input: json["tool_input"] as? [String: Any]),
+            error: json["error"] as? String,
+            lastMessage: (json["last_assistant_message"] as? String) ?? (json["error_details"] as? String)))
     }
 
     /// A short summary of a tool call. AskUserQuestion gives its first question

@@ -39,7 +39,7 @@ struct MutedMark: View {
     }
 }
 
-/// Working, done (filled while unseen) or needs you; nothing while idle.
+/// Working, done or error (filled while unseen) or needs you; nothing while idle.
 struct StatusIcon: View {
     let status: SessionStatus
     let unread: Bool
@@ -55,6 +55,7 @@ struct StatusIcon: View {
         case .working: "Working"
         case .needsYou: "Needs you"
         case .done: unread ? "Done, not seen yet" : "Done"
+        case .error: unread ? "Error, not seen yet" : "Error"
         case .idle: ""
         }
     }
@@ -80,6 +81,20 @@ struct StatusIcon: View {
             Image(systemName: "checkmark")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.tertiary)
+        case .error where unread:
+            ZStack {
+                Circle().fill(.red)
+                Image(systemName: "exclamationmark")
+                    .font(.system(size: 8, weight: .heavy))
+                    .foregroundStyle(.white)
+            }
+        case .error:
+            ZStack {
+                Circle().strokeBorder(.red.opacity(0.8), lineWidth: 1.5)
+                Image(systemName: "exclamationmark")
+                    .font(.system(size: 7, weight: .heavy))
+                    .foregroundStyle(.red.opacity(0.8))
+            }
         case .idle:
             Color.clear
         }

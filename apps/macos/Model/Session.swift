@@ -38,6 +38,8 @@ enum SessionStatus: String, Codable {
     case needsYou
     /// The last turn finished.
     case done
+    /// The last turn ended on an error (an API error, or a failed progress report).
+    case error
 }
 
 @Observable
@@ -106,13 +108,14 @@ final class Session: Identifiable {
         self.muted = muted
     }
 
-    /// Activity order: needs you, finished unseen, working, then the rest.
+    /// Activity order: needs you, stopped on an error, finished unseen, working, then the rest.
     var activityRank: Int {
         switch status {
         case .needsYou: 0
-        case .done where unread: 1
-        case .working: 2
-        case .done, .idle: 3
+        case .error: 1
+        case .done where unread: 2
+        case .working: 3
+        case .done, .idle: 4
         }
     }
 

@@ -335,12 +335,13 @@ final class Workspace {
     }
 
     /// The next session that needs you, counting on from the selected one in
-    /// sidebar order; failing that, the next one that finished unseen.
+    /// sidebar order; failing that, one that stopped on an error or finished unseen.
     func selectNextNeedingAttention() {
         let ordered = orderedSessions
         let start = ordered.firstIndex { $0.id == selectedSessionID }.map { $0 + 1 } ?? 0
         let candidates = (ordered[start...] + ordered[..<start]).filter { $0.id != selectedSessionID && !$0.muted }
         guard let next = candidates.first(where: { $0.status == .needsYou })
+            ?? candidates.first(where: { $0.status == .error && $0.unread })
             ?? candidates.first(where: { $0.status == .done && $0.unread })
         else { return NSSound.beep() }
         select(next.id)
@@ -683,7 +684,7 @@ final class Workspace {
             guard let session, !isVisible(session) else { return }
             session.unread = true
         case .userInput:
-            guard let session, session.status == .needsYou else { return }
+            guard let session, session.status == .needsYou || session.status == .error else { return }
             set(session, to: .idle)
         case .focused:
             // Focus coming back to the same pane (after the palette or find bar)
@@ -734,9 +735,9 @@ final class Workspace {
             if !session.hooksActive { set(session, to: .needsYou) }
         case .failed, .finished:
             // Still used with hooks: an Esc interrupt fires no Stop hook, but it
-            // does clear the progress report.
+            // does clear the progress report. With hooks, StopFailure reports errors.
             guard session.status == .working else { return }
-            set(session, to: .done)
+            set(session, to: progress == .failed && !session.hooksActive ? .error : .done)
         }
     }
 
@@ -868,8 +869,15 @@ final class Workspace {
                 // arrives a minute after Stop already marked it done.
                 break
             }
-        case "Stop", "StopFailure":
+        case "Stop":
             set(session, to: .done)
+        case "StopFailure":
+            let wasFailed = session.status == .error
+            set(session, to: .error)
+            if !wasFailed, !isVisible(session), !session.muted {
+                let title = project(for: session)?.name ?? session.displayName
+                Notifier.shared.post(title: title, subtitle: Self.errorSubtitle(event.error), body: event.lastMessage ?? "", sessionID: session.id)
+            }
         default:
             break
         }
@@ -911,11 +919,25 @@ final class Workspace {
         }
     }
 
+    /// StopFailure's error types, from Claude Code's hooks reference.
+    static func errorSubtitle(_ error: String?) -> String {
+        switch error {
+        case "rate_limit": "Hit the rate limit"
+        case "authentication_failed", "oauth_org_not_allowed", "cloud_credential_error": "Needs you to sign in again"
+        case "account_on_hold", "billing_error": "Has a billing problem"
+        case "invalid_request": "The request was rejected"
+        case "model_not_found": "Model not found"
+        case "server_error": "The API is overloaded or down"
+        case "max_output_tokens": "Ran out of output tokens"
+        default: "Stopped with an error"
+        }
+    }
+
     private func set(_ session: Session, to status: SessionStatus) {
         guard session.status != status else { return }
         session.status = status
         session.lastActivity = .now
-        if status == .done || status == .needsYou {
+        if status == .done || status == .needsYou || status == .error {
             session.unread = !isVisible(session)
         }
         updateBadge()

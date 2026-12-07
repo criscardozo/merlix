@@ -231,7 +231,7 @@ private struct CardHeader: View {
     }
 }
 
-/// "Working", "Done" or "Needs you" on the right of the card header.
+/// "Working", "Done", "Error" or "Needs you" on the right of the card header.
 private struct StatusSummary: View {
     let session: Session
 
@@ -240,12 +240,18 @@ private struct StatusSummary: View {
         case .working: "Working"
         case .needsYou: "Needs you"
         case .done: "Done"
+        case .error: "Error"
         case .idle: nil
+        }
+        let style: AnyShapeStyle = switch session.status {
+        case .needsYou: AnyShapeStyle(.orange)
+        case .error: AnyShapeStyle(.red)
+        default: AnyShapeStyle(.secondary)
         }
         if let label {
             Text(label)
                 .font(.system(size: 12))
-                .foregroundStyle(session.status == .needsYou ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                .foregroundStyle(style)
         }
     }
 }
