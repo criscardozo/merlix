@@ -6,6 +6,7 @@ struct MerlixApp: App {
 
     init() {
         Self.migratePreferences()
+        AlertState.registerDefaults()
         // Launched from inside Claude Code (`! make run`), Merlix inherits that
         // session's variables, and every Claude started here would think it is a
         // child of it and stop saving transcripts. Shells re-read the user's own

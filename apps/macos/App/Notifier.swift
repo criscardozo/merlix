@@ -33,7 +33,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         content.title = title
         content.subtitle = subtitle
         content.body = body
-        content.sound = .default
+        // Silent: Merlix plays the sound chosen for the state itself (Settings › Alerts).
         content.userInfo = ["sessionID": sessionID.uuidString]
         // One notification per session: a newer one replaces the previous.
         let request = UNNotificationRequest(identifier: sessionID.uuidString, content: content, trigger: nil)
@@ -63,6 +63,6 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        [.banner, .sound]
+        [.banner, .list]
     }
 }

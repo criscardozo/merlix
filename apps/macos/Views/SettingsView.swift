@@ -10,6 +10,8 @@ struct SettingsView: View {
                 .tabItem { Label("General", systemImage: "rectangle.split.3x1") }
             TerminalPane()
                 .tabItem { Label("Terminal", systemImage: "terminal") }
+            AlertsPane()
+                .tabItem { Label("Alerts", systemImage: "bell.badge") }
             PermissionsPane()
                 .tabItem { Label("Permissions", systemImage: "lock.shield") }
         }
@@ -259,6 +261,129 @@ private struct ThemePicker: View {
                     theme = value
                 }
             })
+    }
+}
+
+/// Per state: the sidebar indicator, a macOS notification, the Dock badge and a sound.
+private struct AlertsPane: View {
+    @AppStorage(AlertSound.volumeKey, store: .merlix) private var volume = 0.6
+    @AppStorage(AlertSound.unseenOnlyKey, store: .merlix) private var unseenOnly = true
+
+    var body: some View {
+        Form {
+            Section {
+                Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 12) {
+                    GridRow {
+                        Text("State")
+                        Text("Indicator").gridColumnAlignment(.center)
+                        Text("Notification").gridColumnAlignment(.center)
+                        Text("Dock badge").gridColumnAlignment(.center)
+                        Text("Sound")
+                    }
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    ForEach(AlertState.allCases) { state in
+                        GridRow {
+                            HStack(spacing: 8) {
+                                AlertStateIcon(state: state)
+                                Text(state.title)
+                            }
+                            AlertCheckbox(key: state.indicatorKey)
+                            if state.canNotify {
+                                AlertCheckbox(key: state.notificationKey)
+                                AlertCheckbox(key: state.badgeKey)
+                            } else {
+                                Text("–").foregroundStyle(.tertiary)
+                                Text("–").foregroundStyle(.tertiary)
+                            }
+                            AlertSoundPicker(key: state.soundKey)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            } header: {
+                Text("When a session…")
+            } footer: {
+                Text("Notifications come only for sessions you are not looking at, and need permission (see Permissions). Finished and failed sessions stay in the Dock badge until you look at them. Muted sessions never alert.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            }
+
+            Section("Sounds") {
+                LabeledContent("Volume") {
+                    HStack(spacing: 8) {
+                        Image(systemName: "speaker.fill").foregroundStyle(.secondary)
+                        Slider(value: $volume, in: 0...1) { editing in
+                            if !editing { AlertSound.play(AlertState.needsYou.sound.isEmpty ? "Glass" : AlertState.needsYou.sound, preview: true) }
+                        }
+                        Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: 260)
+                }
+                Toggle("Only for sessions you are not looking at", isOn: $unseenOnly)
+            }
+        }
+        .formStyle(.grouped)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 8)
+    }
+}
+
+/// A state's colour as a round icon, as in the Settings rows.
+struct AlertStateIcon: View {
+    let state: AlertState
+    var size: CGFloat = 20
+
+    var body: some View {
+        let (color, symbol): (Color, String) = switch state {
+        case .needsYou: (.orange, "hand.raised.fill")
+        case .error: (.red, "exclamationmark")
+        case .done: (.green, "checkmark")
+        case .working: (.blue, "ellipsis")
+        }
+        Circle()
+            .fill(color.gradient)
+            .frame(width: size, height: size)
+            .overlay {
+                Image(systemName: symbol)
+                    .font(.system(size: size * 0.5, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+private struct AlertCheckbox: View {
+    @AppStorage private var on: Bool
+
+    init(key: String) {
+        _on = AppStorage(wrappedValue: false, key, store: .merlix)
+    }
+
+    var body: some View {
+        Toggle("", isOn: $on)
+            .toggleStyle(.checkbox)
+            .labelsHidden()
+    }
+}
+
+/// None or one of macOS's sounds; choosing one plays it.
+private struct AlertSoundPicker: View {
+    @AppStorage private var sound: String
+
+    init(key: String) {
+        _sound = AppStorage(wrappedValue: "", key, store: .merlix)
+    }
+
+    var body: some View {
+        Picker("Sound", selection: $sound) {
+            Text("None").tag("")
+            Divider()
+            ForEach(AlertSound.names, id: \.self) { Text($0).tag($0) }
+        }
+        .labelsHidden()
+        .fixedSize()
+        .onChange(of: sound) { AlertSound.play(sound, preview: true) }
     }
 }
 

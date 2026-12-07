@@ -69,15 +69,32 @@ struct MutedMark: View {
     }
 }
 
-/// Working, done or error (filled while unseen) or needs you; nothing while idle.
+/// Working, done or error (filled while unseen) or needs you; nothing while
+/// idle, or for a state whose indicator is off in Settings › Alerts.
 struct StatusIcon: View {
     let status: SessionStatus
     let unread: Bool
+    @AppStorage(AlertState.needsYou.indicatorKey, store: .merlix) private var needsYouShown = true
+    @AppStorage(AlertState.error.indicatorKey, store: .merlix) private var errorShown = true
+    @AppStorage(AlertState.done.indicatorKey, store: .merlix) private var doneShown = true
+    @AppStorage(AlertState.working.indicatorKey, store: .merlix) private var workingShown = true
 
     var body: some View {
-        icon
-            .accessibilityElement()
-            .accessibilityLabel(label)
+        if shown {
+            icon
+                .accessibilityElement()
+                .accessibilityLabel(label)
+        }
+    }
+
+    private var shown: Bool {
+        switch status {
+        case .needsYou: needsYouShown
+        case .error: errorShown
+        case .done: doneShown
+        case .working: workingShown
+        case .idle: false
+        }
     }
 
     private var label: String {

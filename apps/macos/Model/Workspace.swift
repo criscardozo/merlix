@@ -49,6 +49,10 @@ final class Workspace {
         GhosttyRuntime.shared.undoHandler = { [weak self] in
             self?.reopenClosed() ?? false
         }
+        // Settings › Alerts decides which states the Dock badge counts.
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateBadge() }
+        }
     }
 
     var selectedSession: Session? {
@@ -86,9 +90,13 @@ final class Workspace {
         }.map(\.element)
     }
 
-    /// What the Dock badge shows; muted sessions do not count.
-    var needsYouCount: Int {
-        sessions.filter { $0.status == .needsYou && !$0.muted }.count
+    /// What the Dock badge shows: sessions in the states Settings › Alerts picks,
+    /// finished or failed ones only until they are seen. Muted sessions do not count.
+    var badgeCount: Int {
+        sessions.filter { session in
+            guard !session.muted, let state = AlertState(session.status), state.badges else { return false }
+            return session.status == .needsYou || session.unread
+        }.count
     }
 
     // MARK: Projects
@@ -314,6 +322,7 @@ final class Workspace {
             session.unread = false
             visit(session.id, session.activeSurface)
         }
+        updateBadge()
         for session in sessions {
             for surface in session.allSurfaces { surface.setVisible(session.id == id) }
         }
@@ -357,6 +366,7 @@ final class Workspace {
     /// Keeps a session bold in the sidebar until it is selected again.
     func toggleUnread(_ session: Session) {
         session.unread.toggle()
+        updateBadge()
     }
 
     func rename(_ session: Session, to name: String) {
@@ -676,11 +686,7 @@ final class Workspace {
         case .notification(let title, let body):
             // Hooks already report permission prompts and questions, with more detail.
             guard let session, !session.hooksActive else { return }
-            let wasWaiting = session.status == .needsYou
-            set(session, to: .needsYou, message: body.isEmpty ? nil : body)
-            if !wasWaiting, !isVisible(session), !session.muted {
-                Notifier.shared.post(title: title.isEmpty ? session.displayName : title, body: body, sessionID: session.id)
-            }
+            set(session, to: .needsYou, message: body.isEmpty ? title : body)
         case .bell:
             guard let session, !isVisible(session) else { return }
             session.unread = true
@@ -690,7 +696,10 @@ final class Workspace {
         case .focused:
             // Focus coming back to the same pane (after the palette or find bar)
             // is not a new look; it would undo Mark as Unread.
-            if session?.focusedSurface !== view { session?.unread = false }
+            if session?.focusedSurface !== view {
+                session?.unread = false
+                updateBadge()
+            }
             session?.focusedSurface = view
             if let session, session.id == selectedSessionID { visit(session.id, view) }
         case .openLink(let text):
@@ -856,33 +865,27 @@ final class Workspace {
         switch event.name {
         case "PreToolUse" where event.toolName == "AskUserQuestion":
             // Claude stops to ask; no permission request comes with it.
-            needsYou(session, subtitle: "Asks a question", body: event.detail ?? "Has a question for you")
+            set(session, to: .needsYou, kind: "Asks a question", message: event.detail)
         case "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure":
             set(session, to: .working)
         case "PermissionRequest":
-            needsYou(session, subtitle: Self.permissionSubtitle(event.toolName), body: event.detail ?? event.message ?? "")
+            set(session, to: .needsYou, kind: Self.permissionSubtitle(event.toolName), message: event.detail ?? event.message)
         case "Notification":
             switch event.notificationType {
             case "elicitation_url_dialog":
                 // An MCP server asking you to sign in or confirm something in the browser.
-                needsYou(session, subtitle: "Wants you to open a link", body: event.message ?? "")
+                set(session, to: .needsYou, kind: "Wants you to open a link", message: event.message)
             case "elicitation_dialog", "agent_needs_input":
-                needsYou(session, subtitle: "Needs your input", body: event.message ?? "Has a question for you")
+                set(session, to: .needsYou, kind: "Needs your input", message: event.message)
             default:
                 // permission_prompt duplicates PermissionRequest; idle_prompt
                 // arrives a minute after Stop already marked it done.
                 break
             }
         case "Stop":
-            set(session, to: .done)
+            set(session, to: .done, message: event.lastMessage.map { String($0.prefix(300)) })
         case "StopFailure":
-            let wasFailed = session.status == .error
-            let kind = Self.errorSubtitle(event.error)
-            set(session, to: .error, kind: kind, message: event.lastMessage)
-            if !wasFailed, !isVisible(session), !session.muted {
-                let title = project(for: session)?.name ?? session.displayName
-                Notifier.shared.post(title: title, subtitle: kind, body: event.lastMessage ?? "", sessionID: session.id)
-            }
+            set(session, to: .error, kind: Self.errorSubtitle(event.error), message: event.lastMessage)
         default:
             break
         }
@@ -901,15 +904,6 @@ final class Workspace {
         session.transcriptPath = event.transcriptPath
         session.claudeDirectory = directory
         save()
-    }
-
-    private func needsYou(_ session: Session, subtitle: String, body: String) {
-        let wasWaiting = session.status == .needsYou
-        set(session, to: .needsYou, kind: subtitle, message: body.isEmpty ? nil : body)
-        if !wasWaiting, !isVisible(session), !session.muted {
-            let title = project(for: session)?.name ?? session.displayName
-            Notifier.shared.post(title: title, subtitle: subtitle, body: body, sessionID: session.id)
-        }
     }
 
     private static func permissionSubtitle(_ tool: String?) -> String {
@@ -938,19 +932,34 @@ final class Workspace {
         }
     }
 
-    /// `kind` and `message` say why a session needs you or stopped; a newer
-    /// request replaces them even when the status stays the same.
+    /// `kind` and `message` say why a session needs you or stopped (or what
+    /// Claude finished with); a newer request replaces them even when the
+    /// status stays the same, but only a change of status alerts.
     private func set(_ session: Session, to status: SessionStatus, kind: String? = nil, message: String? = nil) {
-        let blocked = status == .needsYou || status == .error
-        session.statusKind = blocked ? kind : nil
-        session.statusMessage = blocked ? message : nil
+        let settled = status == .needsYou || status == .error || status == .done
+        session.statusKind = settled ? kind : nil
+        session.statusMessage = settled ? message : nil
         guard session.status != status else { return }
         session.status = status
         session.lastActivity = .now
-        if status == .done || status == .needsYou || status == .error {
+        if settled {
             session.unread = !isVisible(session)
         }
         updateBadge()
+        announce(session)
+    }
+
+    /// The sound and notification Settings › Alerts sets for the state a session just entered.
+    private func announce(_ session: Session) {
+        guard !session.muted, let state = AlertState(session.status) else { return }
+        let visible = isVisible(session)
+        if !visible || !UserDefaults.merlix.bool(forKey: AlertSound.unseenOnlyKey) {
+            AlertSound.play(state.sound)
+        }
+        guard state.notifies, !visible else { return }
+        let title = project(for: session)?.name ?? session.displayName
+        Notifier.shared.post(
+            title: title, subtitle: session.statusKind ?? state.summary, body: session.statusMessage ?? "", sessionID: session.id)
     }
 
     private func isVisible(_ session: Session) -> Bool {
@@ -958,7 +967,7 @@ final class Workspace {
     }
 
     private func updateBadge() {
-        let count = needsYouCount
+        let count = badgeCount
         NSApp.dockTile.badgeLabel = count > 0 ? "\(count)" : nil
     }
 
