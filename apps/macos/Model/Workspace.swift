@@ -592,6 +592,8 @@ final class Workspace {
         }
         session.isRunning = true
         session.lastActivity = .now
+        // A resumed conversation shows its context before Claude's first reply in this run.
+        refreshContext(session)
     }
 
     // MARK: Splits
@@ -937,6 +939,7 @@ final class Workspace {
                 session.claudeDirectory = nil
                 session.claudeSessionID = nil
                 session.transcriptPath = nil
+                session.context = nil
                 save()
             }
             return
@@ -959,6 +962,7 @@ final class Workspace {
             session.transcriptPath = found.transcriptPath
             session.claudeDirectory = folder
             save()
+            refreshContext(session)
         }
     }
 
@@ -975,6 +979,8 @@ final class Workspace {
                 || event.claudeSessionID == session.claudeSessionID
             else { return }
             adopt(event, in: session)
+            // A new or compacted conversation starts with less in its context.
+            refreshContext(session)
             return
         }
         // Events of another conversation in the same terminal.
@@ -989,6 +995,7 @@ final class Workspace {
                 save()
             }
             session.agents = []
+            refreshContext(session)
             set(session, to: .idle)
             return
         }
@@ -1000,8 +1007,11 @@ final class Workspace {
         case "PreToolUse" where event.toolName == "AskUserQuestion":
             // Claude stops to ask; no permission request comes with it.
             set(session, to: .needsYou, kind: "Asks a question", message: event.detail)
-        case "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure":
+        case "UserPromptSubmit", "PreToolUse":
             set(session, to: .working)
+        case "PostToolUse", "PostToolUseFailure":
+            set(session, to: .working)
+            refreshContext(session)
         case "PermissionRequest":
             set(session, to: .needsYou, kind: Self.permissionSubtitle(event.toolName), message: event.detail ?? event.message)
         case "Notification":
@@ -1020,6 +1030,12 @@ final class Workspace {
             // Subagents sent to the background outlive the turn; the rest are over.
             session.agents.formIntersection(event.backgroundAgentIDs)
             set(session, to: .done, message: event.lastMessage.map { String($0.prefix(300)) })
+            refreshContext(session)
+            // The transcript may not hold the last reply yet when Stop fires; look once more shortly.
+            Task { [weak self, weak session] in
+                try? await Task.sleep(for: .seconds(2))
+                if let session { self?.refreshContext(session) }
+            }
         case "StopFailure":
             session.agents = []
             set(session, to: .error, kind: Self.errorSubtitle(event.error), message: event.lastMessage)
@@ -1030,6 +1046,30 @@ final class Workspace {
             if let id = event.agentID { session.agents.remove(id) }
         default:
             break
+        }
+    }
+
+    /// Reads how full the session's context is, off the main thread. Hook events
+    /// come in bursts, so a read asked for during one runs again once it is done.
+    func refreshContext(_ session: Session) {
+        guard let path = session.transcriptPath else {
+            session.context = nil
+            return
+        }
+        guard !session.contextReading else {
+            session.contextStale = true
+            return
+        }
+        session.contextReading = true
+        Task {
+            let usage = await Task.detached { ClaudeTranscripts.contextUsage(at: path) }.value
+            session.contextReading = false
+            // A /clear meanwhile moved it to another transcript.
+            if session.transcriptPath == path { session.context = usage }
+            if session.contextStale {
+                session.contextStale = false
+                refreshContext(session)
+            }
         }
     }
 

@@ -232,6 +232,9 @@ private struct CardHeader: View {
                     .allowsHitTesting(false)
                 Spacer(minLength: 12)
                 AgentCount(session: session, size: 12)
+                if let context = session.context, session.transcriptPath != nil {
+                    ContextMeter(usage: context)
+                }
                 StatusSummary(session: session)
             } else {
                 Spacer()
@@ -285,6 +288,34 @@ private struct PaneButton: View {
         .onHover { hovered = $0 }
         .help(Shortcuts.help(label, action))
         .accessibilityLabel(label)
+    }
+}
+
+/// How full Claude's context window is: a thin bar and the percentage, orange
+/// once it is nearly full.
+private struct ContextMeter: View {
+    let usage: ContextUsage
+
+    var body: some View {
+        let percent = Int((usage.fraction * 100).rounded())
+        let colour: AnyShapeStyle = usage.fraction >= 0.8 ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary)
+        HStack(spacing: 5) {
+            Capsule()
+                .fill(.quaternary)
+                .frame(width: 26, height: 4)
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .fill(colour)
+                        .frame(width: max(2, 26 * usage.fraction))
+                }
+            Text("\(percent)%")
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(colour)
+        }
+        .padding(.trailing, 4)
+        .help("Context: \(usage.used.formatted()) of \(usage.window.formatted()) tokens (\(percent)%), at Claude’s last reply (\(usage.model))")
+        .accessibilityElement()
+        .accessibilityLabel("Context \(percent)% full")
     }
 }
 

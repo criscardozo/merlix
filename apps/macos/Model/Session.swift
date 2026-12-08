@@ -63,6 +63,10 @@ final class Session: Identifiable {
     /// Subagents running for this conversation, by id. A set, since Claude also
     /// reports a start when a subagent resumes.
     var agents: Set<String> = []
+    /// How full Claude's context window is, from the transcript's last reply.
+    var context: ContextUsage?
+    @ObservationIgnored var contextReading = false
+    @ObservationIgnored var contextStale = false
     /// Something happened the user has not looked at yet.
     var unread = false
     /// No notifications and not counted in the Dock badge.
