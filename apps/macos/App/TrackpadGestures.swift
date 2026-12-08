@@ -82,7 +82,7 @@ enum TrackpadGestures {
 
     /// The sidebar and the header strip above the card, where nothing else
     /// scrolls sideways. In the Tabs layout the tabs scroll themselves, so only
-    /// the part beside the traffic lights counts.
+    /// the part beside the traffic lights counts; in Sidebar and Tabs, only the sidebar.
     static func inSwipeArea(_ point: NSPoint, in window: NSWindow) -> Bool {
         guard let content = window.contentView else { return false }
         let defaults = UserDefaults.merlix
@@ -90,7 +90,8 @@ enum TrackpadGestures {
         if defaults.object(forKey: "sidebarVisible") as? Bool ?? true {
             let width = defaults.object(forKey: "sidebarWidth") as? Double ?? 260
             // The card header sits 8 pt down, so its bottom is 8 pt short of the strip's.
-            return point.x < width || fromTop < titleBarHeight - 8
+            // With tabs in it, it scrolls sideways itself.
+            return point.x < width || (fromTop < titleBarHeight - 8 && !SidebarStyle.projectTabs)
         }
         let tabs = defaults.string(forKey: HiddenSidebarStyle.key) == HiddenSidebarStyle.tabs.rawValue
         return fromTop < titleBarHeight && (!tabs || point.x < trafficLightsWidth + 56)

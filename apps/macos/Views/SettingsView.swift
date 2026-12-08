@@ -119,6 +119,7 @@ private struct ShortcutsPane: View {
 private struct GeneralPane: View {
     @AppStorage("sidebarVisible", store: .merlix) private var sidebarVisible = true
     @AppStorage(HiddenSidebarStyle.key, store: .merlix) private var hiddenStyle = HiddenSidebarStyle.focus.rawValue
+    @AppStorage(SidebarStyle.key, store: .merlix) private var sidebarStyle = SidebarStyle.sessions.rawValue
     @AppStorage(Workspace.startAllAtLaunchKey, store: .merlix) private var startAllAtLaunch = false
     @AppStorage(ScreenCapture.hidesMerlixKey, store: .merlix) private var captureHidesMerlix = true
     @AppStorage(PaneSettings.balanceKey, store: .merlix) private var balancePanes = true
@@ -134,8 +135,9 @@ private struct GeneralPane: View {
     var body: some View {
         Form {
             Section {
-                HStack(alignment: .top, spacing: 18) {
+                HStack(alignment: .top, spacing: 10) {
                     layoutOption(.sidebar, title: "Sidebar", caption: "One session, projects at the side")
+                    layoutOption(.sidebarTabs, title: "Sidebar and Tabs", caption: "Projects at the side, a tab per session")
                     layoutOption(.tabs, title: "Tabs", caption: "Sidebar hidden, a tab per session")
                     layoutOption(.focus, title: "Focus", caption: "Sidebar hidden, one session")
                 }
@@ -144,7 +146,7 @@ private struct GeneralPane: View {
             } header: {
                 Text("Layout")
             } footer: {
-                Text(Shortcuts.help("The sidebar button", .toggleSidebar) + " switches between Sidebar and the hidden layout chosen here.")
+                Text(Shortcuts.help("The sidebar button", .toggleSidebar) + " switches between the layouts with and without the sidebar chosen here. In Sidebar and Tabs, ⌘1–9 pick a tab and ⌥⌘1–9 a project.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }
@@ -253,7 +255,7 @@ private struct GeneralPane: View {
     }
 
     private var currentLayout: LayoutPreview.Kind {
-        if sidebarVisible { return .sidebar }
+        if sidebarVisible { return sidebarStyle == SidebarStyle.tabs.rawValue ? .sidebarTabs : .sidebar }
         return hiddenStyle == HiddenSidebarStyle.tabs.rawValue ? .tabs : .focus
     }
 
@@ -261,14 +263,18 @@ private struct GeneralPane: View {
         let selected = currentLayout == kind
         return Button {
             switch kind {
-            case .sidebar: sidebarVisible = true
+            case .sidebar: sidebarStyle = SidebarStyle.sessions.rawValue; sidebarVisible = true
+            case .sidebarTabs: sidebarStyle = SidebarStyle.tabs.rawValue; sidebarVisible = true
             case .tabs: hiddenStyle = HiddenSidebarStyle.tabs.rawValue; sidebarVisible = false
             case .focus: hiddenStyle = HiddenSidebarStyle.focus.rawValue; sidebarVisible = false
             }
         } label: {
             VStack(spacing: 8) {
+                // Four in a row fit the window at four fifths of their size.
                 LayoutPreview(kind: kind)
-                    .padding(6)
+                    .scaleEffect(0.8)
+                    .frame(width: 120, height: 78)
+                    .padding(5)
                     .background(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2.5))
@@ -278,7 +284,7 @@ private struct GeneralPane: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    .frame(width: 150)
+                    .frame(width: 128)
             }
             .contentShape(Rectangle())
         }

@@ -124,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 struct MerlixCommands: Commands {
     @AppStorage("sidebarVisible", store: .merlix) private var sidebarVisible = true
+    @AppStorage(SidebarStyle.key, store: .merlix) private var sidebarStyle = SidebarStyle.sessions.rawValue
     @AppStorage("filesVisible", store: .merlix) private var filesVisible = false
     /// Settings › Shortcuts; read here so the menus change as soon as one is recorded.
     @AppStorage(Shortcuts.key, store: .merlix) private var shortcuts = ""
@@ -226,9 +227,18 @@ struct MerlixCommands: Commands {
                 set: { _ in Workspace.shared.toggleRelaunchWhenIdle() }))
                 .keyboardShortcut(key(.restartWhenIdle))
             Divider()
+            // Sidebar and Tabs: ⌘1–9 pick a tab of the selected project, ⌥⌘1–9 a project.
+            let projectTabs = sidebarVisible && sidebarStyle == SidebarStyle.tabs.rawValue
             ForEach(1...9, id: \.self) { index in
-                Button("Session \(index)") { Workspace.shared.selectSession(at: index) }
+                Button(projectTabs ? "Tab \(index)" : "Session \(index)") { Workspace.shared.selectSession(at: index) }
                     .keyboardShortcut(KeyEquivalent(Character("\(index)")))
+            }
+            if projectTabs {
+                Divider()
+                ForEach(1...9, id: \.self) { index in
+                    Button("Project \(index)") { Workspace.shared.selectFolder(at: index) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(index)")), modifiers: [.command, .option])
+                }
             }
             Divider()
             Button("Previous Session") { Workspace.shared.selectSession(at: -1) }

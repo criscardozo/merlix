@@ -13,8 +13,11 @@ struct SidebarView: View {
     @State private var dragging: DragItem?
     @State private var dropMark: DropMark?
     @AppStorage(SidebarMetrics.textSizeKey, store: .merlix) private var textSize = 13.0
+    /// Sidebar and Tabs: one row per folder; its sessions are tabs in the card.
+    @AppStorage(SidebarStyle.key, store: .merlix) private var style = SidebarStyle.sessions.rawValue
 
     private var metrics: SidebarMetrics { SidebarMetrics(textSize: textSize) }
+    private var folders: Bool { style == SidebarStyle.tabs.rawValue }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -34,7 +37,7 @@ struct SidebarView: View {
                     let loose = workspace.projects(in: nil)
                     if !loose.isEmpty || (!workspace.groups.isEmpty && dragging != nil) {
                         if !workspace.groups.isEmpty {
-                            GroupHeader(title: "Projects", projects: loose, collapsed: nil, toggle: nil) {
+                            GroupHeader(title: "Projects", projects: loose, collapsed: nil, toggle: nil, folders: folders) {
                                 newSessionMenus(in: nil)
                                 Button("Import Project…") { workspace.addProjectWithPanel(into: nil) }
                                 Button("New Group…") { workspace.promptForNewGroup() }
@@ -48,7 +51,8 @@ struct SidebarView: View {
                         let projects = workspace.projects(in: group)
                         GroupHeader(
                             title: group.name, projects: projects, collapsed: group.isCollapsed,
-                            toggle: { withAnimation(.smooth(duration: 0.2)) { workspace.toggleCollapsed(group) } }
+                            toggle: { withAnimation(.smooth(duration: 0.2)) { workspace.toggleCollapsed(group) } },
+                            folders: folders
                         ) {
                             groupMenu(group)
                         }
@@ -98,6 +102,40 @@ struct SidebarView: View {
 
     @ViewBuilder
     private func projectItem(_ project: Project) -> some View {
+        if folders {
+            folderItem(project)
+        } else {
+            sessionItems(project)
+        }
+    }
+
+    /// A folder's row in the Sidebar and Tabs layout: the status of whichever of
+    /// its sessions most wants you, so nothing hides behind a tab.
+    @ViewBuilder
+    private func folderItem(_ project: Project) -> some View {
+        if !workspace.isFolded(project) {
+            let urgent = workspace.mostUrgent(project.path)
+            let selected = workspace.selectedSession.flatMap { workspace.project(for: $0) }?.path == project.path
+            ProjectRow(project: project, session: urgent, selected: selected,
+                       running: workspace.folderSessions(project.path).contains(where: \.isRunning)) {
+                projectMenu(project)
+            }
+                .overlay(alignment: .top) { mark(.project(project.id), before: true) }
+                .overlay(alignment: .bottom) { mark(.project(project.id), before: false) }
+                .onTapGesture { workspace.selectFolder(project) }
+                .contextMenu { projectMenu(project) }
+                .onDrag {
+                    dragging = .project(project.id)
+                    return NSItemProvider.merlixItem()
+                }
+                .onDrop(of: [.merlixItem], delegate: dropDelegate(
+                    .project(project.id),
+                    height: urgent.map(StatusLine.shows) == true ? metrics.projectRowWithStatus : metrics.projectRow))
+        }
+    }
+
+    @ViewBuilder
+    private func sessionItems(_ project: Project) -> some View {
         let sessions = workspace.sessions(in: project)
         ProjectRow(
             project: project,
@@ -381,12 +419,17 @@ private struct GroupHeader<Menu: View>: View {
     /// Nil for the "Projects" label, which does not collapse.
     let collapsed: Bool?
     let toggle: (() -> Void)?
+    /// Sidebar and Tabs: count the sessions of the folders whose rows sit under this label.
+    var folders = false
     @ViewBuilder let menu: () -> Menu
     @State private var hovering = false
     @Environment(\.sidebarMetrics) private var metrics
 
     var body: some View {
-        let needsYou = projects.flatMap { workspace.sessions(in: $0) }.filter { $0.status == .needsYou && !$0.muted }.count
+        let sessions = folders
+            ? projects.filter { !workspace.isFolded($0) }.flatMap { workspace.folderSessions($0.path) }
+            : projects.flatMap { workspace.sessions(in: $0) }
+        let needsYou = sessions.filter { $0.status == .needsYou && !$0.muted }.count
         HStack(spacing: 4) {
             Text(title)
                 .foregroundStyle(.secondary)
@@ -447,6 +490,8 @@ private struct ProjectRow<Menu: View>: View {
     let project: Project
     let session: Session?
     let selected: Bool
+    /// Whether any of the row's sessions runs, when that is not just `session`.
+    var running: Bool?
     @ViewBuilder let menu: () -> Menu
     @State private var hovering = false
     @Environment(\.sidebarMetrics) private var metrics
@@ -478,7 +523,7 @@ private struct ProjectRow<Menu: View>: View {
             .frame(width: 22, height: 22)
         }
         .font(.system(size: metrics.textSize))
-        .opacity(session?.isRunning == true || selected || hovering ? 1 : 0.6)
+        .opacity((running ?? session?.isRunning) == true || selected || hovering ? 1 : 0.6)
         .padding(.leading, 8)
         .padding(.trailing, 4)
         .frame(height: session.map(StatusLine.shows) == true ? metrics.projectRowWithStatus : metrics.projectRow)

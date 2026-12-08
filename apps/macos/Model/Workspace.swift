@@ -159,6 +159,72 @@ final class Workspace {
         orderedProjects.flatMap { sessions(in: $0) }
     }
 
+    // MARK: Projects as tabs
+
+    // In the Sidebar and Tabs layout a folder is one sidebar row, whatever
+    // entries for it the other layouts show: one entry stands for the folder,
+    // and the tabs are every session of every entry for it.
+
+    /// The entry that stands for `project`'s folder: the first in sidebar order
+    /// not named like an extra one ("notes 2"), else the first.
+    func folderProject(_ project: Project) -> Project {
+        let entries = orderedProjects.filter { $0.path == project.path }
+        return entries.first { $0.name.firstMatch(of: /\s\d+$/) == nil } ?? entries.first ?? project
+    }
+
+    /// Another entry for a folder listed higher up; the sidebar leaves it out in the Sidebar and Tabs layout.
+    func isFolded(_ project: Project) -> Bool {
+        folderProject(project).id != project.id
+    }
+
+    /// One project per folder, in sidebar order; ⌥⌘1–9 counts through these.
+    var folderProjects: [Project] {
+        orderedProjects.filter { !isFolded($0) }
+    }
+
+    /// Every session in a folder, in sidebar order.
+    func folderSessions(_ path: String) -> [Session] {
+        let entries = Set(projects.filter { $0.path == path }.map(\.id))
+        return orderedSessions.filter { entries.contains($0.projectID) }
+    }
+
+    /// The tabs of the Sidebar and Tabs layout: the selected session's folder.
+    var tabSessions: [Session] {
+        guard let path = selectedSession.flatMap({ project(for: $0) })?.path else { return [] }
+        return folderSessions(path)
+    }
+
+    /// The session in a folder that most wants you, for its sidebar row.
+    func mostUrgent(_ path: String) -> Session? {
+        folderSessions(path).enumerated().min { a, b in
+            if a.element.activityRank != b.element.activityRank { return a.element.activityRank < b.element.activityRank }
+            if a.element.lastActivity != b.element.lastActivity { return a.element.lastActivity > b.element.lastActivity }
+            return a.offset < b.offset
+        }?.element
+    }
+
+    /// The tab each folder showed last, so going back to a project returns to it.
+    @ObservationIgnored private var lastTab: [String: UUID] = [:]
+
+    /// A folder's row was clicked: its last tab, else its first, else a new session.
+    func selectFolder(_ project: Project) {
+        let tabs = folderSessions(project.path)
+        if let last = lastTab[project.path], tabs.contains(where: { $0.id == last }) {
+            select(last)
+        } else if let first = tabs.first {
+            select(first.id)
+        } else {
+            newSession(in: folderProject(project).id)
+        }
+    }
+
+    /// ⌥⌘1–9 in the Sidebar and Tabs layout.
+    func selectFolder(at position: Int) {
+        let folders = folderProjects
+        guard folders.indices.contains(position - 1) else { return NSSound.beep() }
+        selectFolder(folders[position - 1])
+    }
+
     /// Sessions by what most wants you, most recent first within each kind.
     var sessionsByActivity: [Session] {
         orderedSessions.enumerated().sorted { a, b in
@@ -229,6 +295,11 @@ final class Workspace {
     func addSessionItem(command: String = "claude", beside project: Project? = nil) {
         guard let source = project ?? selectedSession.flatMap({ self.project(for: $0) }) ?? orderedProjects.first else {
             addProjectWithPanel()
+            return
+        }
+        // As tabs, a new session joins its project instead of becoming an item.
+        if SidebarStyle.projectTabs {
+            newSession(in: folderProject(source).id, command: command)
             return
         }
         let item = copy(of: source, in: project?.groupID)
@@ -398,6 +469,7 @@ final class Workspace {
     func select(_ id: UUID?) {
         selectedSessionID = id
         if let session = selectedSession {
+            if let path = project(for: session)?.path { lastTab[path] = session.id }
             start(session)
             session.unread = false
             visit(session.id, session.activeSurface)
@@ -410,8 +482,10 @@ final class Workspace {
         save()
     }
 
+    /// ⌘1–9 and previous/next: through the sidebar's sessions, or the selected project's tabs in the Sidebar and Tabs layout.
     func selectSession(at position: Int) {
-        let ordered = orderedSessions
+        let tabs = SidebarStyle.projectTabs ? tabSessions : []
+        let ordered = tabs.isEmpty ? orderedSessions : tabs
         guard !ordered.isEmpty else { return }
         let current = ordered.firstIndex { $0.id == selectedSessionID } ?? 0
         let index: Int
@@ -463,12 +537,15 @@ final class Workspace {
         session.paneHost?.removeFromSuperview()
         session.paneHost = nil
         session.surfaceView = nil
-        let ordered = orderedSessions
+        // As tabs, the next tab of the same project takes its place while there is one.
+        let path = SidebarStyle.projectTabs ? project(for: session)?.path : nil
+        let ordered = path.map(folderSessions) ?? orderedSessions
         let position = ordered.firstIndex { $0.id == session.id }
         sessions.removeAll { $0.id == session.id }
         banners.removeAll { $0.sessionID == session.id }
         if selectedSessionID == session.id {
-            let remaining = orderedSessions
+            let siblings = path.map(folderSessions) ?? []
+            let remaining = siblings.isEmpty ? orderedSessions : siblings
             let next = position.flatMap { remaining.indices.contains($0) ? remaining[$0] : remaining.last }
             select(next?.id)
         }

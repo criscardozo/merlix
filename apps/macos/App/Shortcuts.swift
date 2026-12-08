@@ -91,7 +91,7 @@ enum MenuAction: String, CaseIterable, Identifiable {
     }
 }
 
-/// Shortcuts of menu items Settings does not change: macOS's own and ⌘1–9.
+/// Shortcuts of menu items Settings does not change: macOS's own, ⌘1–9 and ⌥⌘1–9.
 struct FixedShortcut: Identifiable {
     let title: String
     let combos: [KeyCombo]
@@ -103,6 +103,8 @@ struct FixedShortcut: Identifiable {
 
     static let all: [FixedShortcut] = [
         FixedShortcut(title: "Session 1–9", combos: (1...9).map { KeyCombo(key: "\($0)", modifiers: .command) }),
+        // Only in the Sidebar and Tabs layout, where ⌘1–9 pick a tab of the selected project.
+        FixedShortcut(title: "Project 1–9 (Sidebar and Tabs)", combos: (1...9).map { KeyCombo(key: "\($0)", modifiers: [.command, .option]) }),
         FixedShortcut(title: "Settings…", combos: [KeyCombo(key: ",", modifiers: .command)]),
         FixedShortcut(title: "Hide Merlix", combos: [KeyCombo(key: "h", modifiers: .command)]),
         FixedShortcut(title: "Hide Others", combos: [KeyCombo(key: "h", modifiers: [.command, .option])]),

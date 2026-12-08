@@ -12,8 +12,12 @@ struct RootView: View {
     @AppStorage("sidebarVisible", store: .merlix) private var sidebarVisible = true
     @AppStorage("sidebarWidth", store: .merlix) private var sidebarWidth = 260.0
     @AppStorage(HiddenSidebarStyle.key, store: .merlix) private var hiddenStyle = HiddenSidebarStyle.focus.rawValue
+    @AppStorage(SidebarStyle.key, store: .merlix) private var sidebarStyle = SidebarStyle.sessions.rawValue
     @AppStorage("filesVisible", store: .merlix) private var filesVisible = false
     @AppStorage("filesWidth", store: .merlix) private var filesWidth = 440.0
+
+    /// Sidebar and Tabs: projects in the sidebar, the selected one's sessions as tabs.
+    private var projectTabs: Bool { sidebarVisible && sidebarStyle == SidebarStyle.tabs.rawValue }
 
     var body: some View {
         @Bindable var workspace = workspace
@@ -27,7 +31,9 @@ struct RootView: View {
             }
             // Without the sidebar the card fills the window and its header
             // becomes the title bar.
-            DetailCard(flush: !sidebarVisible, tabs: !sidebarVisible && hiddenStyle == HiddenSidebarStyle.tabs.rawValue)
+            DetailCard(
+                flush: !sidebarVisible, tabs: !sidebarVisible && hiddenStyle == HiddenSidebarStyle.tabs.rawValue,
+                projectTabs: projectTabs)
                 .padding(sidebarVisible ? EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: filesVisible ? 0 : 8) : EdgeInsets())
             if filesVisible {
                 FilesPanel()
@@ -71,6 +77,8 @@ struct RootView: View {
         .navigationTitle("Merlix")
         .background(WindowConfigurator())
         .onChange(of: workspace.settingsRequest) { openSettings() }
+        // The Project 1–9 menu items come and go with the layout.
+        .onChange(of: projectTabs) { Shortcuts.refreshMenus() }
         // Files follow the selected project even with the panel closed: its tabs live in the card.
         .task(id: workspace.selectedSession.flatMap { workspace.project(for: $0) }?.path) {
             ProjectFiles.shared.show(workspace.selectedSession.flatMap { workspace.project(for: $0) }?.path)
@@ -118,6 +126,8 @@ private struct DetailCard: View {
     let flush: Bool
     /// The header is a strip of tabs, one per session.
     let tabs: Bool
+    /// The header is a strip of tabs, one per session of the selected project.
+    let projectTabs: Bool
 
     var body: some View {
         let background = GhosttyRuntime.shared.background
@@ -131,6 +141,9 @@ private struct DetailCard: View {
             HStack(spacing: 0) {
                 if tabs {
                     SessionTabs()
+                } else if projectTabs {
+                    SessionTabs(perProject: true)
+                    if let session = workspace.selectedSession { TabDetails(session: session) }
                 } else {
                     CardHeader(session: workspace.selectedSession)
                 }
@@ -242,6 +255,22 @@ private struct CardHeader: View {
         }
         .font(.system(size: 13))
         .padding(.horizontal, 16)
+    }
+}
+
+/// What the card header shows beside the title, for the selected tab: its
+/// subagents and how full its context is. The tab itself shows the status.
+private struct TabDetails: View {
+    let session: Session
+
+    var body: some View {
+        HStack(spacing: 8) {
+            AgentCount(session: session, size: 12)
+            if let context = session.context, session.transcriptPath != nil {
+                ContextMeter(usage: context)
+            }
+        }
+        .padding(.horizontal, 8)
     }
 }
 

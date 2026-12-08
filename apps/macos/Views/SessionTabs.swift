@@ -10,10 +10,28 @@ enum HiddenSidebarStyle: String {
     static let key = "hiddenSidebarStyle"
 }
 
+/// What the sidebar lists while it shows: every session as its own row, or
+/// each project once with its sessions as tabs in the card. Picked in Settings.
+enum SidebarStyle: String {
+    case sessions
+    case tabs
+
+    static let key = "sidebarStyle"
+
+    /// The Sidebar and Tabs layout is on: the sidebar shows and lists projects.
+    static var projectTabs: Bool {
+        let defaults = UserDefaults.merlix
+        return defaults.object(forKey: "sidebarVisible") as? Bool ?? true
+            && defaults.string(forKey: key) == tabs.rawValue
+    }
+}
+
 /// Every session as a tab across the title bar, in sidebar order. Drag a tab to
-/// reorder; the sidebar follows.
+/// reorder; the sidebar follows. Per project, only the selected project's
+/// sessions, titled by their own names, with a + for another.
 struct SessionTabs: View {
     @Environment(Workspace.self) private var workspace
+    var perProject = false
     @State private var dragging: UUID?
     @State private var mark: (id: UUID, before: Bool)?
     @State private var widths: [UUID: CGFloat] = [:]
@@ -22,8 +40,8 @@ struct SessionTabs: View {
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 2) {
-                ForEach(workspace.orderedSessions) { session in
-                    SessionTab(session: session, selected: session.id == workspace.selectedSessionID)
+                ForEach(perProject ? workspace.tabSessions : workspace.orderedSessions) { session in
+                    SessionTab(session: session, selected: session.id == workspace.selectedSessionID, perProject: perProject)
                         .overlay(alignment: .leading) { line(session.id, before: true) }
                         .overlay(alignment: .trailing) { line(session.id, before: false) }
                         .onTapGesture { workspace.select(session.id) }
@@ -39,8 +57,10 @@ struct SessionTabs: View {
                                 dragging = nil
                             }))
                 }
+                if perProject { NewTabButton() }
             }
-            .padding(.vertical, 8)
+            // Per project the strip is the card header, which is shorter than the title bar.
+            .padding(.vertical, perProject ? 3 : 8)
             // The empty space after the tabs is title bar too.
             .frame(minWidth: stripWidth, alignment: .leading)
             .background(TitleBarArea())
@@ -62,16 +82,41 @@ struct SessionTabs: View {
     }
 }
 
+/// Another session in the selected project, as a tab.
+private struct NewTabButton: View {
+    @Environment(Workspace.self) private var workspace
+
+    var body: some View {
+        Button {
+            workspace.addSessionItem()
+        } label: {
+            Image(systemName: "plus")
+                .frame(width: 26, height: 26)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 12))
+        .foregroundStyle(.secondary)
+        .help(Shortcuts.help("New Session", .newSession))
+        .accessibilityLabel("New Session")
+    }
+}
+
 private struct SessionTab: View {
     @Environment(Workspace.self) private var workspace
     let session: Session
     let selected: Bool
+    var perProject = false
     @State private var hovering = false
 
     var body: some View {
         let project = workspace.project(for: session)
         HStack(spacing: 6) {
-            if let project { ProjectIconView(project: project, size: 14) }
+            if perProject {
+                ProgramMark(session: session, size: 10)
+            } else if let project {
+                ProjectIconView(project: project, size: 14)
+            }
             Text(title(project))
                 .fontWeight(session.unread ? .semibold : .regular)
                 .lineLimit(1)
@@ -113,7 +158,7 @@ private struct SessionTab: View {
 
     /// The project's name; later sessions of a project add their own.
     private func title(_ project: Project?) -> String {
-        guard let project else { return session.displayName }
+        guard !perProject, let project else { return session.displayName }
         let first = workspace.sessions(in: project).first?.id == session.id
         return first ? project.name : "\(project.name) · \(session.displayName)"
     }
@@ -152,7 +197,7 @@ private struct TabDropDelegate: DropDelegate {
 
 /// A small drawing of each layout for Settings.
 struct LayoutPreview: View {
-    enum Kind { case sidebar, tabs, focus }
+    enum Kind { case sidebar, sidebarTabs, tabs, focus }
     let kind: Kind
 
     private static let colours: [Color] = [
@@ -161,11 +206,13 @@ struct LayoutPreview: View {
     ]
 
     var body: some View {
+        let hasSidebar = kind == .sidebar || kind == .sidebarTabs
+        let hasTabs = kind == .tabs || kind == .sidebarTabs
         let window = RoundedRectangle(cornerRadius: 8, style: .continuous)
         ZStack(alignment: .topLeading) {
             window.fill(.background.secondary)
             HStack(spacing: 0) {
-                if kind == .sidebar {
+                if hasSidebar {
                     VStack(alignment: .leading, spacing: 5) {
                         dots.padding(.bottom, 4)
                         ForEach(0..<4, id: \.self) { index in
@@ -184,12 +231,13 @@ struct LayoutPreview: View {
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 4) {
-                        if kind != .sidebar { dots.padding(.trailing, 4) }
-                        if kind == .tabs {
-                            ForEach(0..<3, id: \.self) { index in
+                        if !hasSidebar { dots.padding(.trailing, 4) }
+                        if hasTabs {
+                            // Per project the tabs are one project's sessions: one colour.
+                            ForEach(0..<(hasSidebar ? 2 : 3), id: \.self) { index in
                                 HStack(spacing: 3) {
-                                    RoundedRectangle(cornerRadius: 1.5).fill(Self.colours[index]).frame(width: 6, height: 6)
-                                    Capsule().fill(.white.opacity(index == 0 ? 0.7 : 0.35)).frame(width: 16, height: 3)
+                                    RoundedRectangle(cornerRadius: 1.5).fill(Self.colours[hasSidebar ? 0 : index]).frame(width: 6, height: 6)
+                                    Capsule().fill(.white.opacity(index == 0 ? 0.7 : 0.35)).frame(width: hasSidebar ? 10 : 16, height: 3)
                                 }
                                 .padding(.horizontal, 4)
                                 .padding(.vertical, 3)
@@ -214,11 +262,11 @@ struct LayoutPreview: View {
                 }
                 .background(
                     UnevenRoundedRectangle(
-                        topLeadingRadius: kind == .sidebar ? 5 : 0, bottomLeadingRadius: kind == .sidebar ? 5 : 8,
-                        bottomTrailingRadius: kind == .sidebar ? 5 : 8, topTrailingRadius: kind == .sidebar ? 5 : 8,
+                        topLeadingRadius: hasSidebar ? 5 : 0, bottomLeadingRadius: hasSidebar ? 5 : 8,
+                        bottomTrailingRadius: hasSidebar ? 5 : 8, topTrailingRadius: hasSidebar ? 5 : 8,
                         style: .continuous)
                         .fill(Color(white: 0.12)))
-                .padding(kind == .sidebar ? EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 6) : EdgeInsets())
+                .padding(hasSidebar ? EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 6) : EdgeInsets())
             }
         }
         .clipShape(window)
