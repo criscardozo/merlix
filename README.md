@@ -31,7 +31,12 @@ It is named after Merlí, a black cat.
   of a turn means *done*, and a turn cut short by an API error (rate limit, sign-in,
   overloaded) means *error*. A session that needs you or failed says why under its name
   in the sidebar: the kind of request and what it is about. The Dock badge counts the
-  sessions that need you.
+  sessions that need you. While Claude runs subagents, the row and the card header say
+  how many ("3 agents").
+- **Context at a glance.** A thin bar and a percentage in the card header show how full
+  Claude's context window was at its last reply, read from the end of the session's
+  transcript (no extra requests, so no plan usage). The tooltip has the token counts and
+  the model.
 - **Alerts with context.** When a session you are not looking at needs you, the
   notification says what for: the question and its options, the command to run, the
   file to edit. While Merlix is in front it comes as a small banner inside the window
@@ -43,9 +48,13 @@ It is named after Merlí, a black cat.
   (Session menu) does the same without quitting, say after a Claude Code update. Restart
   Merlix When Idle waits until no session is working, then restarts Merlix (to pick up a
   new build, for instance) and starts again the sessions that were running.
-- **In the menu bar.** A cat in the menu bar shows how many sessions need you; its menu
-  lists every session with its state and takes you to one. A global shortcut, recorded in
+- **In the menu bar.** A cat in the menu bar lists the sessions of the projects you choose
+  (Show in Menu Bar, in a project's menu or settings), with their state, and shows how many
+  of them need you; choosing one takes you there. A global shortcut, recorded in
   Settings › General, shows or hides Merlix from any app. The cat can be turned off.
+- **Links.** `merlix://session/<id>` opens a session and `merlix://project/<id or name>` a
+  project's first session, from any app or script. Copy Link (session menu, Session menu,
+  palette) puts a session's link on the clipboard.
 - **Getting around.** Jump to the next session that needs you (⇧⌘A), go back and forward
   through the sessions and panes you visited (⌥⌘[ and ⌥⌘]), and bring back a session or
   pane closed in the last two minutes (⇧⌘T), with Claude's conversation resumed. Go to
@@ -55,7 +64,9 @@ It is named after Merlí, a black cat.
 - **Projects and groups.** Groups are collapsible labels; projects and groups reorder by
   drag and drop. Icons come from the project folder (`icon.png`, favicons, an Xcode app
   icon), its GitHub owner, or an initial.
-- **Layouts.** A sidebar, tabs across the title bar, or a single focused session. Swipe
+- **Layouts.** A sidebar, tabs across the title bar, or a single focused session. The
+  strips at the top work like a title bar: drag the window by them, and double-click to
+  zoom or minimise as set in Desktop & Dock. Swipe
   sideways with two fingers over the sidebar or the bar above the terminal to hide or show
   the sidebar. Its text size is adjustable (Settings › General). Each row and the card
   header show what the session runs: an asterisk for Claude Code, a prompt for a shell.
@@ -89,7 +100,8 @@ session with `claude --settings <file>`, and the hooks in that file only exist i
 Merlix. To also follow a `claude` you type by hand in a shell, Settings › Permissions can
 install global hooks into `~/.claude/settings.json` (after keeping a dated backup next to
 it). They run `~/.merlix/claude-hook.sh`, which does nothing outside Merlix terminals, and
-Remove takes out only Merlix's entries.
+Remove takes out only Merlix's entries. Global hooks installed before subagents were
+counted need installing again to report them.
 
 ## Requirements
 
