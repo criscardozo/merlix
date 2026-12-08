@@ -15,11 +15,13 @@ nonisolated enum ClaudeHookInstaller {
     private static let command = "\"$HOME/.merlix/claude-hook.sh\""
 
     /// Events that carry a status, plus SessionStart and SessionEnd, which tell
-    /// Merlix a conversation's id and folder as soon as Claude starts and ends.
+    /// Merlix a conversation's id and folder as soon as Claude starts and ends,
+    /// and the subagents' start and stop, which it counts.
     private static let events: [(name: String, matcher: String?)] = [
         ("SessionStart", nil), ("SessionEnd", nil), ("UserPromptSubmit", nil),
         ("PreToolUse", "*"), ("PostToolUse", "*"), ("PostToolUseFailure", "*"),
         ("PermissionRequest", "*"), ("Notification", nil), ("Stop", nil), ("StopFailure", nil),
+        ("SubagentStart", nil), ("SubagentStop", nil),
     ]
 
     /// Reads stdin either way, so Claude never blocks writing to it, and prints

@@ -460,6 +460,7 @@ private struct ProjectRow<Menu: View>: View {
                         .truncationMode(.tail)
                     if let session { ProgramMark(session: session) }
                     if session?.muted == true { MutedMark() }
+                    if let session { AgentCount(session: session) }
                 }
                 if let session { StatusLine(session: session, animated: true) }
             }

@@ -24,6 +24,10 @@ struct HookEvent {
     let error: String?
     /// Stop: Claude's last reply. StopFailure: the error text shown in the conversation.
     let lastMessage: String?
+    /// The subagent a SubagentStart or SubagentStop is about.
+    var agentID: String? = nil
+    /// Stop: the subagents still running in the background, by task id.
+    var backgroundAgentIDs: [String] = []
 }
 
 /// A tiny HTTP endpoint on 127.0.0.1 that Claude Code's http hooks post to.
@@ -41,11 +45,11 @@ final class ClaudeHooks {
     private var acceptSource: DispatchSourceRead?
     private var connections: [Int32: (source: DispatchSourceRead, buffer: Data)] = [:]
 
-    /// Hook events that change a session's status. SessionStart only accepts
-    /// command hooks, and Merlix does not need it.
+    /// Hook events that change a session's status, plus the subagents it runs.
+    /// SessionStart only accepts command hooks, and Merlix does not need it.
     private static let events = [
         "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
-        "PermissionRequest", "Notification", "Stop", "StopFailure",
+        "PermissionRequest", "Notification", "Stop", "StopFailure", "SubagentStart", "SubagentStop",
     ]
 
     private init() {
@@ -196,7 +200,10 @@ final class ClaudeHooks {
             source: json["source"] as? String,
             detail: Self.describe(tool: json["tool_name"] as? String, input: json["tool_input"] as? [String: Any]),
             error: json["error"] as? String,
-            lastMessage: (json["last_assistant_message"] as? String) ?? (json["error_details"] as? String)))
+            lastMessage: (json["last_assistant_message"] as? String) ?? (json["error_details"] as? String),
+            agentID: json["agent_id"] as? String,
+            backgroundAgentIDs: (json["background_tasks"] as? [[String: Any]] ?? [])
+                .filter { $0["type"] as? String == "subagent" }.compactMap { $0["id"] as? String }))
     }
 
     /// A short summary of a tool call. AskUserQuestion gives its first question

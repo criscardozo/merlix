@@ -60,6 +60,9 @@ final class Session: Identifiable {
     /// "Hit the rate limit") and about what (the command, Claude's error text).
     var statusKind: String?
     var statusMessage: String?
+    /// Subagents running for this conversation, by id. A set, since Claude also
+    /// reports a start when a subagent resumes.
+    var agents: Set<String> = []
     /// Something happened the user has not looked at yet.
     var unread = false
     /// No notifications and not counted in the Dock badge.

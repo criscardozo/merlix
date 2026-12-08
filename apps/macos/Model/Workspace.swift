@@ -536,6 +536,7 @@ final class Workspace {
         session.search = nil
         session.title = nil
         session.hooksActive = false
+        session.agents = []
         session.sessionStartSeen = false
         session.handClaudeRunning = false
         session.isRunning = false
@@ -987,6 +988,7 @@ final class Workspace {
                 session.claudeDirectory = nil
                 save()
             }
+            session.agents = []
             set(session, to: .idle)
             return
         }
@@ -1015,9 +1017,17 @@ final class Workspace {
                 break
             }
         case "Stop":
+            // Subagents sent to the background outlive the turn; the rest are over.
+            session.agents.formIntersection(event.backgroundAgentIDs)
             set(session, to: .done, message: event.lastMessage.map { String($0.prefix(300)) })
         case "StopFailure":
+            session.agents = []
             set(session, to: .error, kind: Self.errorSubtitle(event.error), message: event.lastMessage)
+        case "SubagentStart":
+            if let id = event.agentID { session.agents.insert(id) }
+        case "SubagentStop":
+            // Also sent for Claude Code's own helpers, which never reported a start.
+            if let id = event.agentID { session.agents.remove(id) }
         default:
             break
         }

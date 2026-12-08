@@ -43,6 +43,7 @@ struct SessionRow: View {
                         .truncationMode(.tail)
                     ProgramMark(session: session)
                     if session.muted { MutedMark() }
+                    AgentCount(session: session)
                 }
                 StatusLine(session: session, animated: true)
             }
@@ -121,6 +122,25 @@ struct ProgramMark: View {
         .foregroundStyle(.tertiary)
         .help(claude ? "Claude Code" : "Shell")
         .accessibilityLabel(claude ? "Claude Code" : "Shell")
+    }
+}
+
+/// How many subagents a Claude session is running, quietly; nothing when none.
+struct AgentCount: View {
+    let session: Session
+    var size: CGFloat?
+    @Environment(\.sidebarMetrics) private var metrics
+
+    var body: some View {
+        let count = session.agents.count
+        if count > 0 {
+            Text(count == 1 ? "1 agent" : "\(count) agents")
+                .font(.system(size: size ?? metrics.smallText))
+                .foregroundStyle(.tertiary)
+                .lineLimit(1)
+                .fixedSize()
+                .help(count == 1 ? "Claude is running a subagent" : "Claude is running \(count) subagents")
+        }
     }
 }
 

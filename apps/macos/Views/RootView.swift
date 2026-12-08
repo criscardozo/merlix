@@ -231,6 +231,7 @@ private struct CardHeader: View {
                     .truncationMode(.head)
                     .allowsHitTesting(false)
                 Spacer(minLength: 12)
+                AgentCount(session: session, size: 12)
                 StatusSummary(session: session)
             } else {
                 Spacer()
