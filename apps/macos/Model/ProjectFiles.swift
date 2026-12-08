@@ -13,9 +13,19 @@ struct FileNode: Identifiable, Hashable, Sendable {
 }
 
 /// A file open in the editor: the text being edited and what is on disk.
+/// Preview tabs are kept the same way: a page, image or PDF has no text.
 @Observable
 final class EditedFile {
     let url: URL
+    /// Shown rendered rather than as text: HTML and SVG (with their source a
+    /// click away), images and PDFs, and pages served on this Mac.
+    let preview: Preview?
+    /// An HTML or SVG preview showing its source in the editor instead.
+    var showsSource = false
+    /// Bumped when the previewed file changes on disk, so the preview reloads.
+    private(set) var previewRevision = 0
+    /// The preview's web view, kept while the tab is open so switching tabs does not reload it.
+    @ObservationIgnored var previewView: AnyObject?
     var text: String
     private(set) var savedText: String
     /// Bumped when the text is replaced from disk, so the editor reloads it.
@@ -30,24 +40,54 @@ final class EditedFile {
 
     var isDirty: Bool { text != savedText }
 
-    init(url: URL, text: String) {
+    enum Preview {
+        /// HTML or SVG: text that renders.
+        case document
+        /// An image or PDF.
+        case media
+        /// A page served on this Mac (localhost).
+        case page
+
+        /// What a file of this name previews as, if anything.
+        static func kind(of url: URL) -> Preview? {
+            switch url.pathExtension.lowercased() {
+            case "html", "htm", "xhtml", "svg": .document
+            case "png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "avif", "bmp", "tif", "tiff", "ico", "pdf": .media
+            default: nil
+            }
+        }
+    }
+
+    init(url: URL, text: String, preview: Preview? = nil) {
         self.url = url
         self.text = text
+        self.preview = preview
         savedText = text
     }
 
+    /// Only text is ever written back; an image or a page has none.
+    var hasText: Bool { preview != .media && preview != .page }
+
     func save() throws {
+        guard hasText else { return }
         try text.write(to: url, atomically: true, encoding: .utf8)
         savedText = text
         changedOnDisk = false
+        previewRevision += 1
     }
 
     /// Takes the disk's version; unsaved edits are lost.
     func reload() {
-        guard let disk = try? String(contentsOf: url, encoding: .utf8) else { return }
+        guard hasText, let disk = try? String(contentsOf: url, encoding: .utf8) else { return }
         savedText = disk
         changedOnDisk = false
         replaceText(disk)
+        previewRevision += 1
+    }
+
+    /// Loads the preview again, as it is now on disk or on the server.
+    func reloadPreview() {
+        previewRevision += 1
     }
 
     /// Replaces the text from outside the editor, which then shows it.
@@ -60,6 +100,11 @@ final class EditedFile {
     /// Called when the file changed on disk: reload it, unless that would
     /// throw away edits, in which case ask.
     func diskChanged() {
+        guard url.isFileURL else { return }
+        guard hasText else {
+            previewRevision += 1
+            return
+        }
         guard let disk = try? String(contentsOf: url, encoding: .utf8), disk != savedText else { return }
         if isDirty {
             changedOnDisk = true
@@ -146,6 +191,11 @@ final class ProjectFiles {
     /// Shows `path` in the panel, or brings its tab forward if it has one, so
     /// a file is never open twice with edits drifting apart.
     func open(_ path: String) {
+        // Rendered files open beside the terminal, where there is room to see them.
+        if EditedFile.Preview.kind(of: URL(filePath: path)) != nil {
+            openInTab(path: path)
+            return
+        }
         openError = nil
         if let root, let tab = tabs[root]?.first(where: { Self.same($0.url, path) }) {
             activeTab[root] = tab.url
@@ -158,6 +208,14 @@ final class ProjectFiles {
     /// Reads a text file; on failure says why in `openError`.
     private func load(_ path: String) -> EditedFile? {
         let url = URL(filePath: path)
+        let preview = EditedFile.Preview.kind(of: url)
+        if preview == .media {
+            guard FileManager.default.isReadableFile(atPath: path) else {
+                openError = "Merlix could not read this file."
+                return nil
+            }
+            return EditedFile(url: url, text: "", preview: .media)
+        }
         guard let data = try? Data(contentsOf: url) else {
             openError = "Merlix could not read this file."
             return nil
@@ -170,7 +228,7 @@ final class ProjectFiles {
             openError = "This looks like a binary file."
             return nil
         }
-        return EditedFile(url: url, text: text)
+        return EditedFile(url: url, text: text, preview: preview)
     }
 
     nonisolated private static func same(_ url: URL, _ path: String) -> Bool {
@@ -222,6 +280,20 @@ final class ProjectFiles {
         guard let file else { return false }
         file.revealLine = line
         openInTab(file)
+        return true
+    }
+
+    /// A page served on this Mac, in a preview tab of the current project.
+    /// Returns false when no project is shown to hold the tab.
+    @discardableResult
+    func openPage(_ url: URL) -> Bool {
+        guard let root else { return false }
+        if let existing = tabs[root]?.first(where: { $0.url == url }) {
+            activeTab[root] = existing.url
+            existing.reloadPreview()
+        } else {
+            openInTab(EditedFile(url: url, text: "", preview: .page))
+        }
         return true
     }
 
@@ -380,7 +452,7 @@ final class ProjectFiles {
         // FSEvents reports real paths: /private/tmp, symlinks followed.
         let changed = Set(relevant)
         let open = [openFile].compactMap { $0 } + (root.flatMap { tabs[$0] } ?? [])
-        for file in open where changed.contains(Self.realPath(file.url.path(percentEncoded: false))) {
+        for file in open where file.url.isFileURL && changed.contains(Self.realPath(file.url.path(percentEncoded: false))) {
             file.diskChanged()
         }
         refresh()

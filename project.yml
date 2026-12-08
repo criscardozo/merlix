@@ -35,6 +35,7 @@ targets:
       - sdk: IOSurface.framework
       - sdk: UniformTypeIdentifiers.framework
       - sdk: UserNotifications.framework
+      - sdk: WebKit.framework
       - sdk: libc++.tbd
     info:
       path: apps/macos/Info.plist

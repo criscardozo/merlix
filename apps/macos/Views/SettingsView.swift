@@ -131,6 +131,7 @@ private struct GeneralPane: View {
     @AppStorage(TrackpadGestures.pinchKey, store: .merlix) private var pinchZoom = true
     @AppStorage(MenuBarIcon.enabledKey, store: .merlix) private var menuBarIcon = true
     @AppStorage(GlobalHotKey.key, store: .merlix) private var globalHotKey = ""
+    @AppStorage(PreviewPolicy.localhostKey, store: .merlix) private var previewLocalhost = true
 
     var body: some View {
         Form {
@@ -235,6 +236,16 @@ private struct GeneralPane: View {
                 Text("Global shortcut")
             } footer: {
                 Text("Works from any app: it brings Merlix forward, or hides it when it is already in front.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            }
+
+            Section {
+                Toggle("Open localhost links in a preview tab", isOn: $previewLocalhost)
+            } header: {
+                Text("Previews")
+            } footer: {
+                Text("⌘-click on an address on this Mac (localhost, 127.0.0.1 or [::1]) in a terminal opens it beside the terminal instead of in the browser. HTML, SVG, images and PDFs always open rendered, with their source a click away for HTML and SVG. Previews only go to their own page or project folder; other links open in the browser.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }

@@ -258,7 +258,7 @@ struct FileTabStrip: View {
                     files.activeTab[root] = nil
                 }
                 ForEach(files.tabs[root] ?? [], id: \.url) { file in
-                    chip(title: file.url.lastPathComponent, symbol: "doc.text", selected: active === file,
+                    chip(title: Self.title(file), symbol: Self.symbol(file), selected: active === file,
                          dirty: file.isDirty, close: { if file.isDirty { closing = file } else { files.closeTab(file, in: root) } }) {
                         files.activeTab[root] = file.url
                     }
@@ -275,6 +275,22 @@ struct FileTabStrip: View {
             }
             Button("Don't Save", role: .destructive) { if let closing { files.closeTab(closing, in: root) } }
             Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    /// A page by its address without the scheme, a file by its name.
+    private static func title(_ file: EditedFile) -> String {
+        guard file.preview == .page else { return file.url.lastPathComponent }
+        let address = file.url.absoluteString.replacing(/^https?:\/\//, with: "")
+        return address.hasSuffix("/") ? String(address.dropLast()) : address
+    }
+
+    private static func symbol(_ file: EditedFile) -> String {
+        switch file.preview {
+        case .page: "globe"
+        case .media: file.url.pathExtension.lowercased() == "pdf" ? "doc.richtext" : "photo"
+        case .document: "doc.richtext"
+        case nil: "doc.text"
         }
     }
 

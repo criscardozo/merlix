@@ -965,15 +965,18 @@ final class Workspace {
 
     // MARK: Links
 
-    /// ⌘-click on a link in a terminal. URLs go to the browser; a file path,
-    /// relative to where Claude runs in that session (or the project), opens in
-    /// an editor tab at its `:line` if it has one.
+    /// ⌘-click on a link in a terminal. URLs go to the browser (localhost ones to
+    /// a preview tab); a file path, relative to where Claude runs in that session
+    /// (or the project), opens in an editor tab at its `:line` if it has one, or
+    /// rendered in a preview tab for HTML, SVG, images and PDFs.
     func openLink(_ text: String, from session: Session?) {
         // "main.swift:25" parses as a URL with the scheme "main.swift", so only
         // "scheme://…" and the few schemes without slashes count as URLs.
         let schemes = ["mailto:", "tel:", "magnet:", "news:"]
         if !text.hasPrefix("file:"), text.contains("://") || schemes.contains(where: text.hasPrefix),
            let url = URL(string: text) {
+            // A dev server on this Mac opens beside the terminal, if Settings says so.
+            if PreviewPolicy.isLoopback(url), PreviewPolicy.opensLocalhost, ProjectFiles.shared.openPage(url) { return }
             NSWorkspace.shared.open(url)
             return
         }

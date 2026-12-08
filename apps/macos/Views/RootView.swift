@@ -147,7 +147,9 @@ private struct DetailCard: View {
                 } else {
                     CardHeader(session: workspace.selectedSession)
                 }
-                if let session = workspace.selectedSession, root.flatMap(files.activeFile(in:)) == nil {
+                if let file = root.flatMap(files.activeFile(in:)) {
+                    if file.preview != nil { PreviewControls(file: file) }
+                } else if let session = workspace.selectedSession {
                     PaneControls(session: session)
                 }
                 if workspace.relaunchArmed { RelaunchIndicator() }
@@ -175,7 +177,13 @@ private struct DetailCard: View {
             if let root, let file = files.activeFile(in: root) {
                 VStack(spacing: 0) {
                     if file.changedOnDisk { ChangedOnDiskBar(file: file) }
-                    CodeEditor(file: file, background: background, lineNumbers: true)
+                    if file.preview != nil, !file.showsSource {
+                        PreviewView(file: file, root: root, revision: file.previewRevision)
+                            // Each tab its own web view, not one reused for whichever tab is on show.
+                            .id(ObjectIdentifier(file))
+                    } else {
+                        CodeEditor(file: file, background: background, lineNumbers: true)
+                    }
                 }
                 .background(fill)
             } else if let session = workspace.selectedSession {
@@ -274,6 +282,30 @@ private struct TabDetails: View {
     }
 }
 
+/// Faint buttons for a preview tab: its source (HTML and SVG), reload, and
+/// opening it outside Merlix.
+private struct PreviewControls: View {
+    let file: EditedFile
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if file.preview == .document {
+                PaneButton(
+                    symbol: file.showsSource ? "eye" : "chevron.left.forwardslash.chevron.right",
+                    label: file.showsSource ? "Show Preview" : "Show Source"
+                ) { file.showsSource.toggle() }
+            }
+            if !file.showsSource {
+                PaneButton(symbol: "arrow.clockwise", label: "Reload Preview") { file.reloadPreview() }
+            }
+            PaneButton(symbol: "arrow.up.forward.app", label: file.preview == .page ? "Open in Browser" : "Open in Default App") {
+                NSWorkspace.shared.open(file.url)
+            }
+        }
+        .padding(.trailing, 6)
+    }
+}
+
 /// Faint buttons for the selected session's panes: split right and down, and
 /// with more than one pane, zoom and close the active one.
 private struct PaneControls: View {
@@ -301,7 +333,7 @@ private struct PaneButton: View {
     let symbol: String
     let label: String
     /// Whose shortcut the tooltip names.
-    let action: MenuAction
+    var action: MenuAction?
     let perform: () -> Void
     @State private var hovered = false
 
@@ -315,7 +347,7 @@ private struct PaneButton: View {
         .font(.system(size: 12))
         .foregroundStyle(hovered ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
         .onHover { hovered = $0 }
-        .help(Shortcuts.help(label, action))
+        .help(action.map { Shortcuts.help(label, $0) } ?? label)
         .accessibilityLabel(label)
     }
 }

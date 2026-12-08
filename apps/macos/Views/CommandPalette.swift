@@ -188,6 +188,17 @@ struct CommandPalette: View {
                 Item(id: "capture", title: "Capture Screen…", detail: shortcuts.label(.captureScreen)) { ScreenCapture.capture(into: selected) },
             ]
         }
+        // The preview tab on show.
+        if let root = selected.flatMap({ workspace.project(for: $0) })?.path,
+           let file = ProjectFiles.shared.activeFile(in: root), let preview = file.preview {
+            if preview == .document {
+                items.append(Item(id: "preview-source", title: file.showsSource ? "Show Preview" : "Show Source") { file.showsSource.toggle() })
+            }
+            items += [
+                Item(id: "preview-reload", title: "Reload Preview") { file.reloadPreview() },
+                Item(id: "preview-open", title: preview == .page ? "Open in Browser" : "Open in Default App") { NSWorkspace.shared.open(file.url) },
+            ]
+        }
         items += [
             Item(id: "restart-all", title: "Restart All Sessions…", detail: shortcuts.label(.restartAll)) { workspace.restartRunningSessions() },
             Item(id: "relaunch", title: workspace.relaunchArmed ? "Cancel Restart When Idle" : "Restart Merlix When Idle",
