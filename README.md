@@ -98,8 +98,8 @@ It is named after Merlí, a black cat.
 - **Previews.** HTML, SVG, images and PDFs open rendered in a tab beside the terminal and
   reload when they change on disk; HTML and SVG show their source with one click. ⌘-click
   a `localhost` address (a dev server) to preview it there too, or turn that off in
-  Settings › General. A preview reads only its project's folder and stays on its own page;
-  other links open in your browser.
+  Settings › General. A file preview reads only its own folder and never touches the network;
+  a localhost preview talks only to its own server. Links you click open in your browser.
 - **Plan usage.** Your Claude 5-hour and weekly usage, as a popup at the bottom of the
   sidebar or pinned to its top (click to pin), when a status-line usage cache exists at
   `~/.claude/.statusline-usage-cache`.
