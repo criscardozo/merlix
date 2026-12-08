@@ -65,7 +65,10 @@ It is named after Merlí, a black cat.
 - **Projects and groups.** Groups are collapsible labels; projects and groups reorder by
   drag and drop. Icons come from the project folder (`icon.png`, favicons, an Xcode app
   icon), its GitHub owner, or an initial.
-- **Layouts.** A sidebar, tabs across the title bar, or a single focused session. The
+- **Layouts.** A sidebar, a sidebar of projects with each project's sessions as tabs,
+  tabs across the title bar, or a single focused session. With projects and tabs, a new
+  session (⌘N) becomes a tab of its project, each project's row shows whichever of its
+  sessions most wants you, ⌘1–9 pick a tab and ⌥⌘1–9 a project. The
   strips at the top work like a title bar: drag the window by them, and double-click to
   zoom or minimise as set in Desktop & Dock. Swipe
   sideways with two fingers over the sidebar or the bar above the terminal to hide or show
@@ -92,6 +95,11 @@ It is named after Merlí, a black cat.
   and a small editor with syntax colours from your terminal theme. Files open in the panel
   or in tabs beside the terminal, with line numbers. ⌘-click a path Claude prints to open
   it at that line.
+- **Previews.** HTML, SVG, images and PDFs open rendered in a tab beside the terminal and
+  reload when they change on disk; HTML and SVG show their source with one click. ⌘-click
+  a `localhost` address (a dev server) to preview it there too, or turn that off in
+  Settings › General. A preview reads only its project's folder and stays on its own page;
+  other links open in your browser.
 - **Plan usage.** Your Claude 5-hour and weekly usage, as a popup at the bottom of the
   sidebar or pinned to its top (click to pin), when a status-line usage cache exists at
   `~/.claude/.statusline-usage-cache`.
