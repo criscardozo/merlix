@@ -2,7 +2,8 @@ import AppKit
 import Observation
 
 /// Merlí in the menu bar, with the number of sessions that need you. Its menu
-/// lists every session in sidebar order with its state, and jumps to one.
+/// lists the sessions of the projects ticked "Show in Menu Bar", in sidebar
+/// order with their state, and jumps to one; the count covers only those.
 final class MenuBarIcon: NSObject, NSMenuDelegate {
     static let shared = MenuBarIcon()
     static let enabledKey = "menuBarIcon"
@@ -50,7 +51,7 @@ final class MenuBarIcon: NSObject, NSMenuDelegate {
     private func update() {
         guard let button = item?.button else { return }
         let count = withObservationTracking {
-            Self.waitingCount(Workspace.shared.sessions)
+            Self.waitingCount(Workspace.shared.menuBarSessions)
         } onChange: { [weak self] in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.update() } }
         }
@@ -64,14 +65,20 @@ final class MenuBarIcon: NSObject, NSMenuDelegate {
         fill(menu)
     }
 
-    /// Groups as section headers, each project's sessions under it (extra ones
-    /// indented), then the app's own items.
+    /// Groups as section headers, each ticked project's sessions under it
+    /// (extra ones indented), then the app's own items.
     func fill(_ menu: NSMenu) {
         menu.removeAllItems()
         let workspace = Workspace.shared
         let sections: [(String?, [Project])] = [(workspace.groups.isEmpty ? nil : "Projects", workspace.projects(in: nil))]
             + workspace.groups.map { ($0.name, workspace.projects(in: $0)) }
-        for (title, projects) in sections {
+        let shown = sections.map { ($0.0, $0.1.filter { $0.showsInMenuBar == true }) }
+        if shown.allSatisfy({ $0.1.isEmpty }) {
+            let hint = NSMenuItem(title: "Choose Show in Menu Bar in a project’s menu to list it here", action: nil, keyEquivalent: "")
+            hint.isEnabled = false
+            menu.addItem(hint)
+        }
+        for (title, projects) in shown {
             let entries = projects.flatMap { project in
                 workspace.sessions(in: project).enumerated().map { (project, $0.element, $0.offset) }
             }

@@ -13,6 +13,8 @@ struct Project: Identifiable, Codable, Hashable {
     var usesInitials: Bool?
     /// Start its sessions when Merlix opens instead of the first time they are shown.
     var startsAtLaunch: Bool?
+    /// List its sessions in the menu bar cat's menu and count them beside the cat.
+    var showsInMenuBar: Bool?
 
     var displayPath: String {
         (path as NSString).abbreviatingWithTildeInPath

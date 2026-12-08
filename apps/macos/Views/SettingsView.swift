@@ -213,7 +213,7 @@ private struct GeneralPane: View {
             } header: {
                 Text("Menu bar")
             } footer: {
-                Text("The cat shows how many sessions need you, and its menu jumps to any session.")
+                Text("The cat lists the sessions of the projects set to Show in Menu Bar (in a project’s menu or its settings), and shows how many of them need you.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }

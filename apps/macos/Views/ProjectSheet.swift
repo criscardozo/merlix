@@ -129,8 +129,11 @@ struct ProjectSheet: View {
                     Toggle("Start when Merlix opens", isOn: Binding(
                         get: { draft.project.startsAtLaunch == true },
                         set: { draft.project.startsAtLaunch = $0 ? true : nil }))
+                    Toggle("Show in menu bar", isOn: Binding(
+                        get: { draft.project.showsInMenuBar == true },
+                        set: { draft.project.showsInMenuBar = $0 ? true : nil }))
                 } footer: {
-                    Text("Otherwise its session starts the first time you open it.")
+                    Text("Otherwise its session starts the first time you open it. The menu bar cat lists and counts only the projects shown there.")
                         .foregroundStyle(.secondary)
                         .font(.footnote)
                 }

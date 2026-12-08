@@ -245,7 +245,9 @@ final class Workspace {
         let base = project.name.replacing(/\s\d+$/, with: "")
         var number = 2
         while projects.contains(where: { $0.name == "\(base) \(number)" }) { number += 1 }
-        return Project(id: UUID(), name: "\(base) \(number)", path: project.path, groupID: group, iconFile: project.iconFile)
+        return Project(
+            id: UUID(), name: "\(base) \(number)", path: project.path, groupID: group, iconFile: project.iconFile,
+            showsInMenuBar: project.showsInMenuBar)
     }
 
     /// Gives a session that shares a project its own sidebar item, in `group`
@@ -1202,6 +1204,18 @@ final class Workspace {
         guard let index = projects.firstIndex(where: { $0.id == project.id }) else { return }
         projects[index].startsAtLaunch = on ? true : nil
         save()
+    }
+
+    func setShowsInMenuBar(_ project: Project, _ on: Bool) {
+        guard let index = projects.firstIndex(where: { $0.id == project.id }) else { return }
+        projects[index].showsInMenuBar = on ? true : nil
+        save()
+    }
+
+    /// Sessions of the projects ticked to show in the menu bar.
+    var menuBarSessions: [Session] {
+        let shown = Set(projects.filter { $0.showsInMenuBar == true }.map(\.id))
+        return sessions.filter { shown.contains($0.projectID) }
     }
 
     func save() {
