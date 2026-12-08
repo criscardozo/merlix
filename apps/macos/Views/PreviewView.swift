@@ -25,13 +25,58 @@ enum PreviewPolicy {
 
     /// A navigation to `url` inside a preview. A file preview stays within
     /// `folder` (what it may read); a page stays on its own scheme, host and port.
-    /// Anything else is cancelled, and a web link the user clicked goes to the browser.
+    /// Anything else is cancelled, and a web link the user really clicked
+    /// (`isRealClick`) goes to the browser.
     static func decide(_ url: URL, page: URL?, folder: URL?, userClicked: Bool) -> Decision {
         if url.scheme?.lowercased() == "about" { return .allow }
         if let page, sameOrigin(url, page) { return .allow }
         if let folder, url.isFileURL, contains(folder, url) { return .allow }
         let web = url.scheme.map { ["http", "https"].contains($0.lowercased()) } ?? false
         return web && userClicked ? .browser : .cancel
+    }
+
+    /// A link the person clicked with the mouse in this web view, in its main frame
+    /// or for a new window: not a script's `click()`, `location` or `window.open`.
+    static func isRealClick(
+        _ type: WKNavigationType, mainFrame: Bool, button: Int, event: NSEvent?, window: NSWindow?
+    ) -> Bool {
+        guard type == .linkActivated, mainFrame, button != 0, let event, let window, event.window === window else { return false }
+        return [.leftMouseUp, .leftMouseDown, .otherMouseUp, .otherMouseDown].contains(event.type)
+    }
+
+    /// Content rules for a preview's web view: every load is blocked but the
+    /// preview's own content, so a page cannot send anything anywhere with
+    /// `fetch`, an image, a script or a WebSocket. A file preview loads only
+    /// files (and inline data); a page only its own scheme, host and port (and
+    /// WebSockets to that same host and port, which dev servers reload through).
+    static func contentRules(page: URL?) -> String {
+        // Content rule regexes have no alternation (`|`), so one pattern each.
+        var allowed = ["^data:", "^blob:", "^about:"]
+        if let page {
+            allowed += originPatterns(page)
+        } else {
+            allowed.append("^file:")
+        }
+        let rules: [[String: Any]] = [["trigger": ["url-filter": ".*"], "action": ["type": "block"]]]
+            + allowed.map { ["trigger": ["url-filter": $0], "action": ["type": "ignore-previous-rules"]] }
+        let data = (try? JSONSerialization.data(withJSONObject: rules)) ?? Data("[]".utf8)
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// `^http://localhost:8765[/?#]` and its WebSocket twin; nothing when the URL is not http(s).
+    static func originPatterns(_ page: URL) -> [String] {
+        guard let scheme = page.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = page.host(percentEncoded: false)?.lowercased(), !host.isEmpty
+        else { return [] }
+        let name = host.contains(":") ? "[\(host)]" : host
+        let standard = scheme == "https" ? 443 : 80
+        let port = page.port.flatMap { $0 == standard ? nil : ":\($0)" } ?? ""
+        let rest = escaped(name + port) + "[/?#]"
+        return ["^\(scheme)://" + rest, "^\(scheme == "https" ? "wss" : "ws")://" + rest]
+    }
+
+    private static func escaped(_ text: String) -> String {
+        text.map { ".[]()*+?^$|\\{}".contains($0) ? "\\\($0)" : String($0) }.joined()
     }
 
     private static func sameOrigin(_ a: URL, _ b: URL) -> Bool {
@@ -62,11 +107,11 @@ enum PreviewPolicy {
         url.standardizedFileURL.resolvingSymlinksInPath()
     }
 
-    /// What a file preview may read: the project folder when the file is in it, else the file alone.
+    /// What a file preview may read: the file's own folder (and below) when it
+    /// is in the project, else the file alone.
     static func readAccess(for file: URL, root: String?) -> URL {
-        guard let root else { return file }
-        let folder = URL(filePath: root, directoryHint: .isDirectory)
-        return contains(folder, file) ? folder : file
+        guard let root, contains(URL(filePath: root, directoryHint: .isDirectory), file) else { return file }
+        return file.deletingLastPathComponent()
     }
 }
 
@@ -84,6 +129,7 @@ struct PreviewView: NSViewRepresentable {
         }
         let view = PreviewWebView(file: file, root: root)
         file.previewView = view
+        // Held back until the content rules are in place.
         view.load(revision: revision)
         return view
     }
@@ -98,7 +144,12 @@ final class PreviewWebView: WKWebView {
     private let folder: URL?
     // The web view keeps its delegates weakly.
     private let guardian: PreviewGuardian
+    private let content: WKUserContentController
+    private weak var file: EditedFile?
     private(set) var loadedRevision = -1
+    /// Nothing loads until the content rules are installed.
+    private var rulesReady = false
+    private var pendingLoad = false
 
     init(file: EditedFile, root: String?) {
         target = file.url
@@ -107,7 +158,10 @@ final class PreviewWebView: WKWebView {
         let scripts = file.preview == .page || ["html", "htm", "xhtml"].contains(file.url.pathExtension.lowercased())
         guardian = PreviewGuardian(page: file.url.isFileURL ? nil : file.url, folder: folder, scripts: scripts)
 
+        self.file = file
+        content = WKUserContentController()
         let configuration = WKWebViewConfiguration()
+        configuration.userContentController = content
         // Nothing kept between previews: no cookies, storage or cache on disk.
         configuration.websiteDataStore = .nonPersistent()
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
@@ -118,6 +172,39 @@ final class PreviewWebView: WKWebView {
         uiDelegate = guardian
         allowsBackForwardNavigationGestures = false
         allowsMagnification = true
+        installRules(page: file.url.isFileURL ? nil : file.url)
+    }
+
+    /// Compiles and installs the content rules, then makes any load asked for
+    /// meanwhile. If they cannot be compiled the preview never loads unrestricted:
+    /// HTML and SVG show their source, anything else a short note.
+    private func installRules(page: URL?) {
+        let rules = PreviewPolicy.contentRules(page: page)
+        let store = WKContentRuleListStore(url: FileManager.default.temporaryDirectory.appending(path: "Merlix-ContentRules"))
+        let identifier = page.map { "page-" + PreviewPolicy.originPatterns($0).joined() } ?? "files"
+        store?.compileContentRuleList(forIdentifier: identifier, encodedContentRuleList: rules) { [weak self] list, error in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                guard let list, error == nil else { return self.rulesFailed(error) }
+                self.content.add(list)
+                self.rulesReady = true
+                if self.pendingLoad {
+                    self.pendingLoad = false
+                    self.load(revision: self.loadedRevision)
+                }
+            }
+        }
+        if store == nil { rulesFailed(nil) }
+    }
+
+    private func rulesFailed(_ error: Error?) {
+        logger.error("preview content rules failed: \(error?.localizedDescription ?? "no store", privacy: .public)")
+        pendingLoad = false
+        if file?.preview == .document {
+            file?.showsSource = true
+        } else {
+            loadHTMLString("<p style=\"font: 13px -apple-system; color: gray\">This preview could not be shown safely.</p>", baseURL: nil)
+        }
     }
 
     @available(*, unavailable)
@@ -127,11 +214,15 @@ final class PreviewWebView: WKWebView {
     /// Again later, a file comes back to itself after any link followed inside
     /// the folder; a page reloads where it is.
     func load(revision: Int) {
-        let first = loadedRevision < 0
+        let first = loadedRevision < 0 || url == nil
         loadedRevision = revision
+        guard rulesReady else {
+            pendingLoad = true
+            return
+        }
         if let folder {
             loadFileURL(target, allowingReadAccessTo: folder)
-        } else if !first, url != nil {
+        } else if !first {
             reloadFromOrigin()
         } else {
             load(URLRequest(url: target))
@@ -169,7 +260,10 @@ private final class PreviewGuardian: NSObject, WKNavigationDelegate, WKUIDelegat
         guard let url = action.request.url, !action.shouldPerformDownload else {
             return decisionHandler(.cancel, preferences)
         }
-        let decision = PreviewPolicy.decide(url, page: page, folder: folder, userClicked: action.navigationType == .linkActivated)
+        let clicked = PreviewPolicy.isRealClick(
+            action.navigationType, mainFrame: action.targetFrame?.isMainFrame ?? false, button: action.buttonNumber,
+            event: NSApp.currentEvent, window: webView.window)
+        let decision = PreviewPolicy.decide(url, page: page, folder: folder, userClicked: clicked)
         switch decision {
         case .allow:
             decisionHandler(.allow, preferences)
@@ -189,13 +283,15 @@ private final class PreviewGuardian: NSObject, WKNavigationDelegate, WKUIDelegat
         decisionHandler(response.canShowMIMEType ? .allow : .cancel)
     }
 
-    /// `window.open` and links to a new window: never a window here; a clicked web link goes to the browser.
+    /// `window.open` and links to a new window: never a window here; a web link
+    /// really clicked goes to the browser, a script's `window.open` nowhere.
     func webView(
         _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
         for action: WKNavigationAction, windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
-        if let url = action.request.url, action.navigationType == .linkActivated,
-           PreviewPolicy.decide(url, page: nil, folder: nil, userClicked: true) == .browser {
+        let clicked = PreviewPolicy.isRealClick(
+            action.navigationType, mainFrame: true, button: action.buttonNumber, event: NSApp.currentEvent, window: webView.window)
+        if let url = action.request.url, PreviewPolicy.decide(url, page: nil, folder: nil, userClicked: clicked) == .browser {
             PreviewPolicy.openInBrowser(url)
         }
         return nil
