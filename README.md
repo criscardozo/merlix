@@ -52,9 +52,10 @@ It is named after Merlí, a black cat.
   (Show in Menu Bar, in a project's menu or settings), with their state, and shows how many
   of them need you; choosing one takes you there. A global shortcut, recorded in
   Settings › General, shows or hides Merlix from any app. The cat can be turned off.
-- **Links.** `merlix://session/<id>` opens a session and `merlix://project/<id or name>` a
-  project's first session, from any app or script. Copy Link (session menu, Session menu,
-  palette) puts a session's link on the clipboard.
+- **Links.** `merlix://session/<id>` opens a session and `merlix://project/<id>` a
+  project's first session, from any app or script. A running session opens at once; one
+  that is not running asks before starting, and a link never creates a session. Copy Link
+  (session menu, Session menu, palette) puts a session's link on the clipboard.
 - **Getting around.** Jump to the next session that needs you (⇧⌘A), go back and forward
   through the sessions and panes you visited (⌥⌘[ and ⌥⌘]), and bring back a session or
   pane closed in the last two minutes (⇧⌘T), with Claude's conversation resumed. Go to
