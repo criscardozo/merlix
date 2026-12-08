@@ -218,6 +218,7 @@ struct SidebarView: View {
         }
         Button(session.unread ? "Mark as Read" : "Mark as Unread") { workspace.toggleUnread(session) }
         Button(session.muted ? "Unmute" : "Mute") { workspace.toggleMuted(session) }
+        Button("Copy Link") { DeepLink.copy(session) }
         Button("Restart Session") { workspace.requestRestart(session) }
         Divider()
         Button("Close Session", role: .destructive) {
@@ -257,6 +258,7 @@ struct SidebarView: View {
             }
             Button(session.unread ? "Mark as Read" : "Mark as Unread") { workspace.toggleUnread(session) }
             Button(session.muted ? "Unmute" : "Mute") { workspace.toggleMuted(session) }
+            Button("Copy Link") { DeepLink.copy(session) }
         }
         Divider()
         Button("Remove Project", role: .destructive) { workspace.removeProject(project) }

@@ -70,6 +70,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls { DeepLink.open(url) }
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -205,6 +209,10 @@ struct MerlixCommands: Commands {
                 if let session = Workspace.shared.selectedSession { Workspace.shared.toggleMuted(session) } else { NSSound.beep() }
             }
                 .keyboardShortcut(key(.mute))
+            Button("Copy Link to Session") {
+                if let session = Workspace.shared.selectedSession { DeepLink.copy(session) } else { NSSound.beep() }
+            }
+                .keyboardShortcut(key(.copyLink))
             Button("Restart Session") {
                 if let session = Workspace.shared.selectedSession { Workspace.shared.requestRestart(session) }
             }

@@ -8,7 +8,7 @@ enum MenuAction: String, CaseIterable, Identifiable {
     case goToSession, commandPalette
     case splitRight, splitDown, splitBestFit, equalizeSplits, zoomPane
     case insertPath, captureScreen
-    case markUnread, mute, restartSession, restartAll, restartWhenIdle
+    case markUnread, mute, copyLink, restartSession, restartAll, restartWhenIdle
     case previousSession, nextSession, nextNeedingAttention, back, forward
 
     var id: String { rawValue }
@@ -37,6 +37,7 @@ enum MenuAction: String, CaseIterable, Identifiable {
         case .captureScreen: "Capture Screen…"
         case .markUnread: "Mark as Unread or Read"
         case .mute: "Mute or Unmute Session"
+        case .copyLink: "Copy Link to Session"
         case .restartSession: "Restart Session"
         case .restartAll: "Restart All Sessions…"
         case .restartWhenIdle: "Restart Merlix When Idle"
@@ -85,7 +86,7 @@ enum MenuAction: String, CaseIterable, Identifiable {
         case .nextNeedingAttention: KeyCombo(key: "a", modifiers: [.command, .shift])
         case .back: KeyCombo(key: "[", modifiers: [.command, .option])
         case .forward: KeyCombo(key: "]", modifiers: [.command, .option])
-        case .captureScreen, .mute, .restartSession, .restartAll, .restartWhenIdle: nil
+        case .captureScreen, .mute, .copyLink, .restartSession, .restartAll, .restartWhenIdle: nil
         }
     }
 }

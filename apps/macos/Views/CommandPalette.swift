@@ -182,6 +182,7 @@ struct CommandPalette: View {
                     workspace.toggleUnread(selected)
                 },
                 Item(id: "mute", title: selected.muted ? "Unmute Session" : "Mute Session", detail: shortcuts.label(.mute)) { workspace.toggleMuted(selected) },
+                Item(id: "copy-link", title: "Copy Link to Session", detail: shortcuts.label(.copyLink)) { DeepLink.copy(selected) },
                 Item(id: "restart", title: "Restart Session", detail: shortcuts.label(.restartSession)) { workspace.requestRestart(selected) },
                 Item(id: "insert-path", title: "Insert Path…", detail: shortcuts.label(.insertPath)) { workspace.togglePalette(.paths) },
                 Item(id: "capture", title: "Capture Screen…", detail: shortcuts.label(.captureScreen)) { ScreenCapture.capture(into: selected) },
