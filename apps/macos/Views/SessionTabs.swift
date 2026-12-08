@@ -17,6 +17,7 @@ struct SessionTabs: View {
     @State private var dragging: UUID?
     @State private var mark: (id: UUID, before: Bool)?
     @State private var widths: [UUID: CGFloat] = [:]
+    @State private var stripWidth: CGFloat = 0
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -40,8 +41,12 @@ struct SessionTabs: View {
                 }
             }
             .padding(.vertical, 8)
+            // The empty space after the tabs is title bar too.
+            .frame(minWidth: stripWidth, alignment: .leading)
+            .background(TitleBarArea())
         }
         .scrollIndicators(.never)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { stripWidth = $0 }
     }
 
     @ViewBuilder

@@ -24,8 +24,7 @@ struct SidebarView: View {
             }
             .padding(.horizontal, 12)
             .frame(height: titleBarHeight)
-            .contentShape(Rectangle())
-            .gesture(WindowDragGesture())
+            .titleBarStrip()
 
             PinnedUsage()
 

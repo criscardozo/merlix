@@ -145,10 +145,9 @@ private struct DetailCard: View {
                 // Flush, the header is the title bar: leave room for the traffic lights and controls.
                 .padding(.leading, flush ? trafficLightsWidth + 56 : 0)
                 .frame(height: flush ? titleBarHeight : titleBarHeight - 16)
+                // The whole strip is the title bar, also beside the traffic lights and the tabs.
+                .titleBarStrip()
                 .background(fill)
-                // The whole strip moves the window, also beside the traffic lights and the tabs.
-                .contentShape(Rectangle())
-                .gesture(WindowDragGesture())
             Rectangle()
                 .fill(.separator)
                 .frame(height: 1)
@@ -212,20 +211,25 @@ private struct CardHeader: View {
     var body: some View {
         HStack(spacing: 8) {
             if let session, let project = workspace.project(for: session) {
-                ProjectIconView(project: project, size: 16)
-                Text(project.name)
-                    .fontWeight(.semibold)
-                    .lineLimit(1)
-                // Further sessions of a project are told apart by their own name.
-                if workspace.sessions(in: project).first?.id != session.id {
-                    Text(session.displayName)
+                // The labels let clicks through to the strip, so a double-click on them works like on a title.
+                Group {
+                    ProjectIconView(project: project, size: 16)
+                    Text(project.name)
+                        .fontWeight(.semibold)
                         .lineLimit(1)
+                    // Further sessions of a project are told apart by their own name.
+                    if workspace.sessions(in: project).first?.id != session.id {
+                        Text(session.displayName)
+                            .lineLimit(1)
+                    }
                 }
+                .allowsHitTesting(false)
                 ProgramMark(session: session, size: 10)
                 Text(project.displayPath)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.head)
+                    .allowsHitTesting(false)
                 Spacer(minLength: 12)
                 StatusSummary(session: session)
             } else {

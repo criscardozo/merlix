@@ -16,8 +16,7 @@ struct FilesPanel: View {
             header(files, project: project)
                 .frame(height: titleBarHeight)
                 .padding(.horizontal, 12)
-                .contentShape(Rectangle())
-                .gesture(WindowDragGesture())
+                .titleBarStrip()
             if let file = files.openFile {
                 editor(file)
             } else {
