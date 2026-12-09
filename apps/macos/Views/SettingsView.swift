@@ -2,22 +2,95 @@ import AppKit
 import SwiftUI
 import UserNotifications
 
-/// ⌘, — a standard macOS settings window with a tab per topic.
+/// ⌘, — sections in a sidebar, as in System Settings, each one scrolling on its own.
 struct SettingsView: View {
+    @AppStorage("settingsSection", store: .merlix) private var selection = SettingsSection.general
+
     var body: some View {
-        TabView {
-            GeneralPane()
-                .tabItem { Label("General", systemImage: "rectangle.split.3x1") }
-            TerminalPane()
-                .tabItem { Label("Terminal", systemImage: "terminal") }
-            AlertsPane()
-                .tabItem { Label("Alerts", systemImage: "bell.badge") }
-            ShortcutsPane()
-                .tabItem { Label("Shortcuts", systemImage: "keyboard") }
-            PermissionsPane()
-                .tabItem { Label("Permissions", systemImage: "lock.shield") }
+        NavigationSplitView {
+            List(SettingsSection.allCases, selection: $selection) { section in
+                Label {
+                    Text(section.sidebarTitle)
+                } icon: {
+                    SettingsIcon(symbol: section.symbol, color: section.color)
+                }
+                .tag(section)
+            }
+            .navigationSplitViewColumnWidth(190)
+            .toolbar(removing: .sidebarToggle)
+        } detail: {
+            Group {
+                switch selection {
+                case .general: GeneralPane()
+                case .interface: InterfacePane()
+                case .terminal: TerminalPane()
+                case .alerts: AlertsPane()
+                case .capture: CapturePane()
+                case .shortcuts: ShortcutsPane()
+                case .permissions: PermissionsPane()
+                }
+            }
+            .navigationTitle(selection.title)
         }
-        .frame(width: 620)
+        .frame(minWidth: 820, idealWidth: 840, minHeight: 600, idealHeight: 660)
+    }
+}
+
+enum SettingsSection: String, CaseIterable, Identifiable {
+    case general, interface, terminal, alerts, capture, shortcuts, permissions
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .interface: "Interface"
+        case .terminal: "Terminal"
+        case .alerts: "Alerts"
+        case .capture: "Capture and Previews"
+        case .shortcuts: "Shortcuts"
+        case .permissions: "Permissions"
+        }
+    }
+
+    /// Short enough for the sidebar column.
+    var sidebarTitle: String { self == .capture ? "Capture" : title }
+
+    var symbol: String {
+        switch self {
+        case .general: "gearshape.fill"
+        case .interface: "rectangle.split.3x1.fill"
+        case .terminal: "terminal.fill"
+        case .alerts: "bell.badge.fill"
+        case .capture: "camera.fill"
+        case .shortcuts: "command"
+        case .permissions: "lock.shield.fill"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .general: .gray
+        case .interface: .blue
+        case .terminal: Color(white: 0.2)
+        case .alerts: .red
+        case .capture: .teal
+        case .shortcuts: .indigo
+        case .permissions: .green
+        }
+    }
+}
+
+/// A white symbol on a coloured rounded square, like System Settings' sidebar.
+private struct SettingsIcon: View {
+    let symbol: String
+    let color: Color
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 20, height: 20)
+            .background(color.gradient, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
     }
 }
 
@@ -67,7 +140,6 @@ private struct ShortcutsPane: View {
             }
         }
         .formStyle(.grouped)
-        .frame(height: 560)
         .onChange(of: stored) { Shortcuts.refreshMenus() }
     }
 
@@ -116,22 +188,18 @@ private struct ShortcutsPane: View {
 }
 
 /// How the window is laid out, each choice shown as a small drawing.
-private struct GeneralPane: View {
+private struct InterfacePane: View {
     @AppStorage("sidebarVisible", store: .merlix) private var sidebarVisible = true
     @AppStorage(HiddenSidebarStyle.key, store: .merlix) private var hiddenStyle = HiddenSidebarStyle.focus.rawValue
     @AppStorage(SidebarStyle.key, store: .merlix) private var sidebarStyle = SidebarStyle.sessions.rawValue
-    @AppStorage(Workspace.startAllAtLaunchKey, store: .merlix) private var startAllAtLaunch = false
-    @AppStorage(ScreenCapture.hidesMerlixKey, store: .merlix) private var captureHidesMerlix = true
     @AppStorage(PaneSettings.balanceKey, store: .merlix) private var balancePanes = true
     @AppStorage(PaneSettings.highlightKey, store: .merlix) private var highlightPane = true
     @AppStorage(PaneSettings.dimKey, store: .merlix) private var dimPanes = true
     @AppStorage(PaneSettings.dimAmountKey, store: .merlix) private var dimAmount = 0.3
     @AppStorage(SidebarMetrics.textSizeKey, store: .merlix) private var sidebarTextSize = 13.0
+    @AppStorage(ProgramMark.visibleKey, store: .merlix) private var showSessionType = false
     @AppStorage(TrackpadGestures.swipeKey, store: .merlix) private var swipeSidebar = true
     @AppStorage(TrackpadGestures.pinchKey, store: .merlix) private var pinchZoom = true
-    @AppStorage(MenuBarIcon.enabledKey, store: .merlix) private var menuBarIcon = true
-    @AppStorage(GlobalHotKey.key, store: .merlix) private var globalHotKey = ""
-    @AppStorage(PreviewPolicy.localhostKey, store: .merlix) private var previewLocalhost = true
 
     var body: some View {
         Form {
@@ -170,16 +238,8 @@ private struct GeneralPane: View {
                     }
                     .frame(maxWidth: 300)
                 }
-            }
-
-            Section {
-                Toggle("Start every session when Merlix opens", isOn: $startAllAtLaunch)
-            } header: {
-                Text("Sessions")
-            } footer: {
-                Text("Otherwise a session starts the first time you open it, unless its project is set to start when Merlix opens.")
-                    .foregroundStyle(.secondary)
-                    .font(.footnote)
+                Toggle("Show session type", isOn: $showSessionType)
+                    .help("A mark beside each session's name: an asterisk for Claude Code, >_ for a shell")
             }
 
             Section {
@@ -211,58 +271,8 @@ private struct GeneralPane: View {
                     .font(.footnote)
             }
 
-            Section {
-                Toggle("Show Merlix in the menu bar", isOn: $menuBarIcon)
-            } header: {
-                Text("Menu bar")
-            } footer: {
-                Text("The cat lists the sessions of the projects set to Show in Menu Bar (in a project’s menu or its settings), and shows how many of them need you.")
-                    .foregroundStyle(.secondary)
-                    .font(.footnote)
-            }
-
-            Section {
-                LabeledContent("Show or hide Merlix") {
-                    ShortcutRecorder(combo: KeyCombo.decode(globalHotKey)) { combo in
-                        globalHotKey = combo?.encoded ?? ""
-                    }
-                }
-                if let failure = GlobalHotKey.shared.failure {
-                    Label(failure, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                        .font(.callout)
-                }
-            } header: {
-                Text("Global shortcut")
-            } footer: {
-                Text("Works from any app: it brings Merlix forward, or hides it when it is already in front.")
-                    .foregroundStyle(.secondary)
-                    .font(.footnote)
-            }
-
-            Section {
-                Toggle("Open localhost links in a preview tab", isOn: $previewLocalhost)
-            } header: {
-                Text("Previews")
-            } footer: {
-                Text("⌘-click on an address on this Mac (localhost, 127.0.0.1 or [::1]) in a terminal opens it beside the terminal instead of in the browser. HTML, SVG, images and PDFs always open rendered, with their source a click away for HTML and SVG. Previews only go to their own page or project folder; other links open in the browser.")
-                    .foregroundStyle(.secondary)
-                    .font(.footnote)
-            }
-
-            Section {
-                Toggle("Hide Merlix while capturing", isOn: $captureHidesMerlix)
-            } header: {
-                Text("Screen capture")
-            } footer: {
-                Text("The camera button above the terminal captures a region, or a window after pressing Space, and pastes it into the session.")
-                    .foregroundStyle(.secondary)
-                    .font(.footnote)
-            }
         }
         .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, 8)
     }
 
     private var currentLayout: LayoutPreview.Kind {
@@ -301,6 +311,89 @@ private struct GeneralPane: View {
         }
         .buttonStyle(.plain)
         .focusEffectDisabled()
+    }
+}
+
+/// Sessions starting, the menu bar cat and the global shortcut.
+private struct GeneralPane: View {
+    @AppStorage(Workspace.startAllAtLaunchKey, store: .merlix) private var startAllAtLaunch = false
+    @AppStorage(MenuBarIcon.enabledKey, store: .merlix) private var menuBarIcon = true
+    @AppStorage(GlobalHotKey.key, store: .merlix) private var globalHotKey = ""
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Start every session when Merlix opens", isOn: $startAllAtLaunch)
+            } header: {
+                Text("Sessions")
+            } footer: {
+                Text("Otherwise a session starts the first time you open it, unless its project is set to start when Merlix opens.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            }
+
+            Section {
+                Toggle("Show Merlix in the menu bar", isOn: $menuBarIcon)
+            } header: {
+                Text("Menu bar")
+            } footer: {
+                Text("The cat lists the sessions of the projects set to Show in Menu Bar (in a project’s menu or its settings), and shows how many of them need you.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            }
+
+            Section {
+                LabeledContent("Show or hide Merlix") {
+                    ShortcutRecorder(combo: KeyCombo.decode(globalHotKey)) { combo in
+                        globalHotKey = combo?.encoded ?? ""
+                    }
+                }
+                if let failure = GlobalHotKey.shared.failure {
+                    Label(failure, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .font(.callout)
+                }
+            } header: {
+                Text("Global shortcut")
+            } footer: {
+                Text("Works from any app: it brings Merlix forward, or hides it when it is already in front.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            }
+
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// The camera button and preview tabs.
+private struct CapturePane: View {
+    @AppStorage(ScreenCapture.hidesMerlixKey, store: .merlix) private var captureHidesMerlix = true
+    @AppStorage(PreviewPolicy.localhostKey, store: .merlix) private var previewLocalhost = true
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Open localhost links in a preview tab", isOn: $previewLocalhost)
+            } header: {
+                Text("Previews")
+            } footer: {
+                Text("⌘-click on an address on this Mac (localhost, 127.0.0.1 or [::1]) in a terminal opens it beside the terminal instead of in the browser. HTML, SVG, images and PDFs always open rendered, with their source a click away for HTML and SVG. Previews only go to their own page or project folder; other links open in the browser.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            }
+
+            Section {
+                Toggle("Hide Merlix while capturing", isOn: $captureHidesMerlix)
+            } header: {
+                Text("Screen capture")
+            } footer: {
+                Text("The camera button above the terminal captures a region, or a window after pressing Space, and pastes it into the session.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 
@@ -384,8 +477,6 @@ private struct TerminalPane: View {
             }
         }
         .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, 8)
         .onChange(of: fontFamily) { GhosttyRuntime.shared.reloadConfig() }
         .onChange(of: fontSize) { GhosttyRuntime.shared.reloadConfig() }
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
@@ -764,8 +855,6 @@ private struct AlertsPane: View {
             }
         }
         .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, 8)
     }
 }
 
@@ -919,8 +1008,6 @@ private struct PermissionsPane: View {
             }
         }
         .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, 8)
         .task { await refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await refresh() }

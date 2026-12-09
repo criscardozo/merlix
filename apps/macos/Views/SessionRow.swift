@@ -103,11 +103,18 @@ struct StatusLine: View {
 /// What a session runs, small beside its name: an asterisk for Claude Code,
 /// a prompt for a plain shell.
 struct ProgramMark: View {
+    /// Settings › Interface › Show session type; off by default, since most sessions run Claude.
+    static let visibleKey = "showSessionType"
     let session: Session
     var size: CGFloat?
     @Environment(\.sidebarMetrics) private var metrics
+    @AppStorage(visibleKey, store: .merlix) private var visible = false
 
     var body: some View {
+        if visible { mark }
+    }
+
+    @ViewBuilder private var mark: some View {
         let claude = session.runsClaude
         let size = size ?? metrics.mark
         Group {
