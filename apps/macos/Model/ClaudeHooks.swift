@@ -49,7 +49,7 @@ final class ClaudeHooks {
     /// SessionStart only accepts command hooks, and Merlix does not need it.
     private static let events = [
         "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
-        "PermissionRequest", "Notification", "Stop", "StopFailure", "SubagentStart", "SubagentStop",
+        "PermissionRequest", "PermissionDenied", "Notification", "Stop", "StopFailure", "SubagentStart", "SubagentStop",
     ]
 
     private init() {

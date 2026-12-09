@@ -1093,9 +1093,33 @@ final class Workspace {
             set(session, to: .working)
             refreshContext(session)
         case "PermissionRequest":
-            set(session, to: .needsYou, kind: Self.permissionSubtitle(event.toolName), message: event.detail ?? event.message)
+            // Also fires for calls nobody is asked about: in auto mode the
+            // classifier may approve one right after, and a background subagent's
+            // command can then run for minutes with no further hook. A dialog that
+            // really waits sends permission_prompt about 6 s in; until then the
+            // row shows it without a sound or notification, and without one it
+            // goes back to what it showed before.
+            let previous = session.pendingPermission ?? PendingPermission(
+                status: session.status, kind: session.statusKind, message: session.statusMessage,
+                unread: session.unread, lastActivity: session.lastActivity)
+            set(session, to: .needsYou, kind: Self.permissionSubtitle(event.toolName),
+                message: event.detail ?? event.message, announcing: false)
+            session.pendingPermission = previous
+            Task { [weak self, weak session] in
+                try? await Task.sleep(for: .seconds(Self.permissionPromptWait))
+                guard let self, let session, session.pendingPermission?.id == previous.id else { return }
+                self.restore(session, to: previous)
+            }
+        case "PermissionDenied":
+            // Auto mode turned the call down; Claude carries on by itself.
+            if let previous = session.pendingPermission { restore(session, to: previous) }
         case "Notification":
             switch event.notificationType {
+            case "permission_prompt":
+                // The dialog is really waiting: now it is worth a sound and a notification.
+                guard session.pendingPermission != nil, session.status == .needsYou else { break }
+                session.pendingPermission = nil
+                announce(session)
             case "elicitation_url_dialog":
                 // An MCP server asking you to sign in or confirm something in the browser.
                 set(session, to: .needsYou, kind: "Wants you to open a link", message: event.message)
@@ -1197,7 +1221,26 @@ final class Workspace {
     /// `kind` and `message` say why a session needs you or stopped (or what
     /// Claude finished with); a newer request replaces them even when the
     /// status stays the same, but only a change of status alerts.
-    private func set(_ session: Session, to status: SessionStatus, kind: String? = nil, message: String? = nil) {
+    /// Longer than the ~6 s Claude waits before sending permission_prompt.
+    private static let permissionPromptWait = 9.0
+
+    /// Back to what the session showed before an unconfirmed permission request,
+    /// without a sound, notification or newer activity time.
+    private func restore(_ session: Session, to previous: PendingPermission) {
+        session.pendingPermission = nil
+        guard session.status == .needsYou else { return }
+        session.status = previous.status
+        session.lastActivity = previous.lastActivity
+        session.statusKind = previous.kind
+        session.statusMessage = previous.message
+        session.unread = previous.unread
+        updateBadge()
+        banners.removeAll { $0.sessionID == session.id }
+    }
+
+    private func set(_ session: Session, to status: SessionStatus, kind: String? = nil, message: String? = nil,
+                     announcing: Bool = true) {
+        session.pendingPermission = nil
         let settled = status == .needsYou || status == .error || status == .done
         session.statusKind = settled ? kind : nil
         session.statusMessage = settled ? message : nil
@@ -1209,7 +1252,7 @@ final class Workspace {
         }
         updateBadge()
         banners.removeAll { $0.sessionID == session.id }
-        announce(session)
+        if announcing { announce(session) }
         relaunchIfIdle()
     }
 

@@ -20,7 +20,7 @@ nonisolated enum ClaudeHookInstaller {
     private static let events: [(name: String, matcher: String?)] = [
         ("SessionStart", nil), ("SessionEnd", nil), ("UserPromptSubmit", nil),
         ("PreToolUse", "*"), ("PostToolUse", "*"), ("PostToolUseFailure", "*"),
-        ("PermissionRequest", "*"), ("Notification", nil), ("Stop", nil), ("StopFailure", nil),
+        ("PermissionRequest", "*"), ("PermissionDenied", "*"), ("Notification", nil), ("Stop", nil), ("StopFailure", nil),
         ("SubagentStart", nil), ("SubagentStop", nil),
     ]
 
@@ -43,11 +43,21 @@ nonisolated enum ClaudeHookInstaller {
 
         """
 
-    static var isInstalled: Bool {
-        guard let hooks = readSettings()?["hooks"] as? [String: Any] else { return false }
-        return hooks.values.contains { entries in
-            (entries as? [[String: Any]])?.contains(where: isMerlix) == true
-        }
+    enum State { case notInstalled, installed, outdated }
+
+    static var isInstalled: Bool { state != .notInstalled }
+
+    /// Outdated when an earlier Merlix installed them: an event it now uses has
+    /// no entry, or the script is not the current one. Install brings them up to date.
+    static var state: State {
+        guard let hooks = readSettings()?["hooks"] as? [String: Any] else { return .notInstalled }
+        let covered = Set(hooks.compactMap { name, entries in
+            (entries as? [[String: Any]])?.contains(where: isMerlix) == true ? name : nil
+        })
+        if covered.isEmpty { return .notInstalled }
+        let current = covered.isSuperset(of: events.map(\.name))
+            && (try? String(contentsOf: script, encoding: .utf8)) == scriptBody
+        return current ? .installed : .outdated
     }
 
     static func install() throws {

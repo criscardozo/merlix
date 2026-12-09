@@ -63,6 +63,9 @@ final class Session: Identifiable {
     /// Subagents running for this conversation, by id. A set, since Claude also
     /// reports a start when a subagent resumes.
     var agents: Set<String> = []
+    /// A permission request not yet confirmed as a waiting dialog, and what the
+    /// session showed before it (see `Workspace.handle`).
+    @ObservationIgnored var pendingPermission: PendingPermission?
     /// How full Claude's context window is, from the transcript's last reply.
     var context: ContextUsage?
     @ObservationIgnored var contextReading = false
@@ -206,4 +209,15 @@ final class SearchState {
     init(needle: String = "") {
         self.needle = needle
     }
+}
+
+/// What a session showed before a permission request, to go back to quietly if
+/// no dialog turns out to be waiting.
+struct PendingPermission {
+    let id = UUID()
+    let status: SessionStatus
+    let kind: String?
+    let message: String?
+    let unread: Bool
+    let lastActivity: Date
 }

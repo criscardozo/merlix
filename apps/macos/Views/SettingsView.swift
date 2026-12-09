@@ -830,7 +830,7 @@ private struct AlertSoundPicker: View {
 /// What Merlix may need from macOS, whether it has it, and a way to ask again.
 private struct PermissionsPane: View {
     @State private var notifications: UNAuthorizationStatus?
-    @State private var hooksInstalled = ClaudeHookInstaller.isInstalled
+    @State private var hooks = ClaudeHookInstaller.state
     @State private var hookError: String?
     @State private var screenRecording = CGPreflightScreenCaptureAccess()
 
@@ -839,10 +839,16 @@ private struct PermissionsPane: View {
             Section {
                 LabeledContent {
                     HStack(spacing: 10) {
-                        if hooksInstalled {
+                        switch hooks {
+                        case .installed:
                             Label("Installed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                             Button("Remove") { change(ClaudeHookInstaller.uninstall) }
-                        } else {
+                        case .outdated:
+                            Label("Out of date", systemImage: "exclamationmark.circle.fill").foregroundStyle(.orange)
+                                .help("Installed by an earlier Merlix, so some events (such as subagents) do not reach it")
+                            Button("Update") { change(ClaudeHookInstaller.install) }
+                            Button("Remove") { change(ClaudeHookInstaller.uninstall) }
+                        case .notInstalled:
                             Label("Not installed", systemImage: "circle.dashed").foregroundStyle(.secondary)
                             Button("Install") { change(ClaudeHookInstaller.install) }
                         }
@@ -942,12 +948,12 @@ private struct PermissionsPane: View {
         } catch {
             hookError = error.localizedDescription
         }
-        hooksInstalled = ClaudeHookInstaller.isInstalled
+        hooks = ClaudeHookInstaller.state
     }
 
     private func refresh() async {
         notifications = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
-        hooksInstalled = ClaudeHookInstaller.isInstalled
+        hooks = ClaudeHookInstaller.state
         screenRecording = CGPreflightScreenCaptureAccess()
     }
 }
