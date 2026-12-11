@@ -440,6 +440,22 @@ final class Workspace {
         save()
     }
 
+    /// Removing a project closes its sessions for good, so ask while any of them runs.
+    func requestRemoveProject(_ project: Project) {
+        let running = sessions(in: project).filter { $0.paneHost != nil }
+        if !running.isEmpty {
+            let alert = NSAlert()
+            alert.messageText = "Remove “\(project.name)”?"
+            alert.informativeText = running.count == 1
+                ? "Its running session will be closed. This can't be undone."
+                : "Its \(running.count) running sessions will be closed. This can't be undone."
+            alert.addButton(withTitle: "Remove")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        removeProject(project)
+    }
+
     func removeProject(_ project: Project) {
         for session in sessions(in: project) { close(session, undoable: false) }
         projects.removeAll { $0.id == project.id }

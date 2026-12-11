@@ -299,7 +299,7 @@ struct SidebarView: View {
             Button("Copy Link") { DeepLink.copy(session) }
         }
         Divider()
-        Button("Remove Project", role: .destructive) { workspace.removeProject(project) }
+        Button("Remove Project", role: .destructive) { workspace.requestRemoveProject(project) }
     }
 
     /// New Session and New Shell for a group: pick one of its projects' folders
