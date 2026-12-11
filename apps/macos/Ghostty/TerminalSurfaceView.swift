@@ -20,6 +20,8 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
     private var focused = false
     /// What libghostty was last told: first responder in the key window.
     private var surfaceFocused = false
+    /// What libghostty was last told about being on screen.
+    private var surfaceVisible = true
     private var markedText = NSMutableAttributedString()
     private var keyTextAccumulator: [String]?
     private var lastPerformKeyEvent: TimeInterval?
@@ -75,6 +77,7 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
         ghostty_surface_set_focus(surface, false)
         updateTrackingAreas()
         registerForDraggedTypes([.string, .fileURL])
+        updateVisibility()
         mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
             guard let self else { return event }
             return self.focusClick(event)
@@ -116,9 +119,24 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
         return ghostty_surface_needs_confirm_quit(surface)
     }
 
-    func setVisible(_ visible: Bool) {
+    /// Only a pane that can be seen renders: not one of a session in the
+    /// background, behind a zoomed pane, or in a hidden, minimised or covered window.
+    private func updateVisibility() {
         guard let surface else { return }
+        let visible = window?.occlusionState.contains(.visible) == true && !isHiddenOrHasHiddenAncestor
+        guard visible != surfaceVisible else { return }
+        surfaceVisible = visible
         ghostty_surface_set_occlusion(surface, visible)
+    }
+
+    override func viewDidHide() {
+        super.viewDidHide()
+        updateVisibility()
+    }
+
+    override func viewDidUnhide() {
+        super.viewDidUnhide()
+        updateVisibility()
     }
 
     func setColorScheme(_ scheme: ghostty_color_scheme_e) {
@@ -145,6 +163,7 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
         super.viewDidMoveToWindow()
         windowObservers.forEach(NotificationCenter.default.removeObserver)
         windowObservers = []
+        updateVisibility()
         guard let window else {
             // Taken out of the window (another session shown): AppKit does not
             // always resign first responder, so the surface would stay focused.
@@ -156,6 +175,11 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
             forName: NSWindow.didChangeScreenNotification, object: window, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateDisplayID() }
+        })
+        windowObservers.append(center.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateVisibility() }
         })
         for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
             windowObservers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in

@@ -508,9 +508,6 @@ final class Workspace {
             banners.removeAll { $0.sessionID == session.id }
         }
         updateBadge()
-        for session in sessions {
-            for surface in session.allSurfaces { surface.setVisible(session.id == id) }
-        }
         save()
     }
 
