@@ -487,10 +487,17 @@ final class ProjectFiles {
     }
 
     nonisolated private static func realPath(_ path: String) -> String {
-        realpath(path, nil).map { pointer in
-            defer { free(pointer) }
-            return String(cString: pointer)
-        } ?? path
+        func resolved(_ path: String) -> String? {
+            realpath(path, nil).map { pointer in
+                defer { free(pointer) }
+                return String(cString: pointer)
+            }
+        }
+        // A deleted file has no real path, but its folder still does.
+        let name = (path as NSString).lastPathComponent
+        return resolved(path)
+            ?? resolved((path as NSString).deletingLastPathComponent).map { ($0 as NSString).appendingPathComponent(name) }
+            ?? path
     }
 
     private func stopWatching() {
