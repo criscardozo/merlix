@@ -480,8 +480,15 @@ final class GhosttyRuntime {
         case .reloadConfig(let soft):
             // A soft reload (every light/dark switch, once per surface) only
             // re-applies the config already loaded; reading it again is not needed.
+            // One aimed at a surface updates that surface alone: the app-wide
+            // update would touch every surface once per surface.
             if soft {
-                if let app, let config { ghostty_app_update_config(app, config) }
+                guard let config else { break }
+                if let surface = view?.surface {
+                    ghostty_surface_update_config(surface, config)
+                } else if let app {
+                    ghostty_app_update_config(app, config)
+                }
             } else {
                 reloadConfig()
             }
