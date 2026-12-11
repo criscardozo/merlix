@@ -73,8 +73,10 @@ final class ClaudeHooks {
 
     /// Environment for a terminal so its hooks identify themselves. The port is
     /// for the global hook script (ClaudeHookInstaller), which reads it from here.
-    func environment(for sessionID: UUID) -> [String: String] {
-        var environment = ["MERLIX_SESSION_ID": sessionID.uuidString, "MERLIX_HOOK_TOKEN": token]
+    /// Only a session's first pane reports: a claude typed in a split sends "split",
+    /// which names no session, so it can never pass for the session's own conversation.
+    func environment(for sessionID: UUID, split: Bool = false) -> [String: String] {
+        var environment = ["MERLIX_SESSION_ID": split ? "split" : sessionID.uuidString, "MERLIX_HOOK_TOKEN": token]
         if let port { environment["MERLIX_HOOK_PORT"] = String(port) }
         return environment
     }

@@ -740,7 +740,7 @@ final class Workspace {
                     sessionID: session.id,
                     workingDirectory: folder ?? project.path,
                     initialInput: nil,
-                    environment: ClaudeHooks.shared.environment(for: session.id))
+                    environment: ClaudeHooks.shared.environment(for: session.id, split: true))
             }
             session.focusedSurface = focus
         }
@@ -780,7 +780,7 @@ final class Workspace {
             sessionID: session.id,
             workingDirectory: directory ?? surface.pwd ?? project.path,
             initialInput: nil,
-            environment: ClaudeHooks.shared.environment(for: session.id))
+            environment: ClaudeHooks.shared.environment(for: session.id, split: true))
         session.focusedSurface = pane
         host.split(surface, adding: pane, direction: direction)
         pane.window?.makeFirstResponder(pane)
@@ -1159,8 +1159,11 @@ final class Workspace {
             session.sessionStartSeen = true
             // A fresh `claude` while one is already followed is nested (`claude -p`
             // from a tool, or one in a split); /clear and /resume switch conversation.
+            // Nested runs only start mid-turn, so one starting while nothing works is
+            // a claude typed after the last one quit without a SessionEnd (killed, crashed).
+            let idle = session.status != .working && session.agents.isEmpty
             guard !reporting || session.claudeSessionID == nil || event.source == "clear" || event.source == "resume"
-                || event.claudeSessionID == session.claudeSessionID
+                || event.claudeSessionID == session.claudeSessionID || idle
             else { return }
             adopt(event, in: session)
             // A new or compacted conversation starts with less in its context.
