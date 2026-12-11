@@ -65,6 +65,8 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
             return
         }
         ghostty_surface_set_color_scheme(surface, GhosttyRuntime.shared.colorScheme)
+        // libghostty starts a surface focused; a pane never clicked would draw a focused cursor.
+        ghostty_surface_set_focus(surface, false)
         updateTrackingAreas()
         registerForDraggedTypes([.string, .fileURL])
     }
