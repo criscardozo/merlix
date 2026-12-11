@@ -145,6 +145,9 @@ struct ShortcutRecorder: View {
     let onChange: (KeyCombo?) -> Void
     @State private var recording = false
     @State private var monitor: Any?
+    @State private var id = UUID()
+
+    private static let started = Notification.Name("dev.cardozo.merlix.shortcutRecordingStarted")
 
     var body: some View {
         HStack(spacing: 4) {
@@ -169,10 +172,18 @@ struct ShortcutRecorder: View {
             }
         }
         .onDisappear { stop() }
+        // The monitor sees every window's keys: stop once the keys go elsewhere.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
+            if recording { stop() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Self.started)) { note in
+            if recording, note.object as? UUID != id { stop() }
+        }
     }
 
     private func start() {
         recording = true
+        NotificationCenter.default.post(name: Self.started, object: id)
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             MainActor.assumeIsolated {
                 if event.keyCode == 53 {
