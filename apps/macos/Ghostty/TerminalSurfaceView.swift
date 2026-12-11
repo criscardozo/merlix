@@ -332,7 +332,8 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
             interpretKeyEvents([event])
             return
         }
-        emit(.userInput)
+        // ⌘C or ⌘2 in a session waiting for an answer is not the answer.
+        if !Self.isBinding(event, on: surface) { emit(.userInput) }
 
         // Respect configs such as macos-option-as-alt when translating the key.
         let translationFlags = Self.flags(ghostty_surface_key_translation_mods(surface, Self.mods(event.modifierFlags)))
@@ -409,13 +410,7 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
         guard event.type == .keyDown, focused, let surface else { return false }
 
         // Ghostty keybindings (copy, paste, new tab, goto tab...) win over the menu.
-        var flags = ghostty_binding_flags_e(0)
-        let isBinding = (event.characters ?? "").withCString { ptr in
-            var keyEvent = Self.keyEvent(event, action: GHOSTTY_ACTION_PRESS)
-            keyEvent.text = ptr
-            return ghostty_surface_key_is_binding(surface, keyEvent, &flags)
-        }
-        if isBinding {
+        if Self.isBinding(event, on: surface) {
             keyDown(with: event)
             return true
         }
@@ -667,6 +662,15 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
         if mods.rawValue & GHOSTTY_MODS_ALT.rawValue != 0 { flags.insert(.option) }
         if mods.rawValue & GHOSTTY_MODS_SUPER.rawValue != 0 { flags.insert(.command) }
         return flags
+    }
+
+    private static func isBinding(_ event: NSEvent, on surface: ghostty_surface_t) -> Bool {
+        var flags = ghostty_binding_flags_e(0)
+        return (event.characters ?? "").withCString { ptr in
+            var keyEvent = keyEvent(event, action: GHOSTTY_ACTION_PRESS)
+            keyEvent.text = ptr
+            return ghostty_surface_key_is_binding(surface, keyEvent, &flags)
+        }
     }
 
     private static func keyEvent(
