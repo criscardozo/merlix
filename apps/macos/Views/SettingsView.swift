@@ -790,7 +790,9 @@ private struct AlertsPane: View {
                     ForEach(AlertState.allCases) { state in
                         GridRow {
                             HStack(spacing: 8) {
-                                AlertStateIcon(state: state)
+                                StatusIcon(status: state.status, unread: true, always: true)
+                                    .frame(width: 15, height: 15)
+                                    .accessibilityHidden(true)
                                 Text(state.title)
                             }
                             AlertCheckbox(key: state.indicatorKey)
@@ -855,30 +857,6 @@ private struct AlertsPane: View {
             }
         }
         .formStyle(.grouped)
-    }
-}
-
-/// A state's colour as a round icon, as in the Settings rows.
-struct AlertStateIcon: View {
-    let state: AlertState
-    var size: CGFloat = 20
-
-    var body: some View {
-        let (color, symbol): (Color, String) = switch state {
-        case .needsYou: (.orange, "hand.raised.fill")
-        case .error: (.red, "exclamationmark")
-        case .done: (.green, "checkmark")
-        case .working: (.blue, "ellipsis")
-        }
-        Circle()
-            .fill(color.gradient)
-            .frame(width: size, height: size)
-            .overlay {
-                Image(systemName: symbol)
-                    .font(.system(size: size * 0.5, weight: .bold))
-                    .foregroundStyle(.white)
-            }
-            .accessibilityHidden(true)
     }
 }
 

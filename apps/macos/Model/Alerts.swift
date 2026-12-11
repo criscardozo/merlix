@@ -16,6 +16,15 @@ enum AlertState: String, CaseIterable, Identifiable {
         }
     }
 
+    var status: SessionStatus {
+        switch self {
+        case .needsYou: .needsYou
+        case .error: .error
+        case .done: .done
+        case .working: .working
+        }
+    }
+
     var title: String {
         switch self {
         case .needsYou: "Needs you"

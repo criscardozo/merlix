@@ -111,31 +111,59 @@ final class MenuBarIcon: NSObject, NSMenuDelegate {
         menu.addItem(withTitle: "Quit Merlix", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
     }
 
-    /// The same states as the sidebar's icons; the urgent ones in colour.
+    /// The sidebar's status icons (`StatusIcon`) drawn for a menu: an open arc
+    /// while working, an orange ring and dot when it needs you, a filled check
+    /// or "!" while unseen. Drawn when shown, so the label colour follows the menu.
     static func glyph(for session: Session) -> NSImage {
-        let (symbol, colour): (String?, NSColor) = switch session.status {
-        case .needsYou: ("smallcircle.filled.circle", .systemOrange)
-        case .error: (session.unread ? "exclamationmark.circle.fill" : "exclamationmark.circle", .systemRed)
-        case .done: (session.unread ? "checkmark.circle.fill" : "checkmark", session.unread ? .labelColor : .tertiaryLabelColor)
-        case .working: ("circle.dotted", .systemBlue)
-        case .idle: (nil, .clear)
-        }
-        let size = NSSize(width: 14, height: 14)
-        let configuration = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium)
-            .applying(.init(paletteColors: [colour]))
-        guard let symbol, let image = NSImage(systemSymbolName: symbol, accessibilityDescription: summary(of: session))?
-            .withSymbolConfiguration(configuration)
-        else { return NSImage(size: size) }
-        return centred(image, in: size)
-    }
-
-    /// Every row gets the same width, so names line up whatever the glyph.
-    nonisolated private static func centred(_ image: NSImage, in size: NSSize) -> NSImage {
-        NSImage(size: size, flipped: false) { rect in
-            let fit = image.size
-            image.draw(in: NSRect(x: (rect.width - fit.width) / 2, y: (rect.height - fit.height) / 2, width: fit.width, height: fit.height))
+        let status = session.status
+        let unread = session.unread
+        let image = NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
+            let circle = rect.insetBy(dx: 1.5, dy: 1.5)
+            func ring(_ colour: NSColor, width: CGFloat) {
+                let path = NSBezierPath(ovalIn: circle.insetBy(dx: width / 2, dy: width / 2))
+                path.lineWidth = width
+                colour.setStroke()
+                path.stroke()
+            }
+            func symbol(_ name: String, size: CGFloat, colours: [NSColor]) {
+                let configuration = NSImage.SymbolConfiguration(pointSize: size, weight: .bold)
+                    .applying(.init(paletteColors: colours))
+                guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+                    .withSymbolConfiguration(configuration) else { return }
+                let fit = image.size
+                image.draw(in: NSRect(x: rect.midX - fit.width / 2, y: rect.midY - fit.height / 2, width: fit.width, height: fit.height))
+            }
+            switch status {
+            case .working:
+                // The spinner's arc, standing still.
+                let path = NSBezierPath()
+                let radius = circle.width / 2 - 0.75
+                path.appendArc(withCenter: NSPoint(x: rect.midX, y: rect.midY), radius: radius,
+                               startAngle: 90 - 0.08 * 360, endAngle: 90 - 0.82 * 360, clockwise: true)
+                path.lineWidth = 1.5
+                path.lineCapStyle = .round
+                NSColor.labelColor.setStroke()
+                path.stroke()
+            case .needsYou:
+                ring(.systemOrange, width: 1.5)
+                NSColor.systemOrange.setFill()
+                NSBezierPath(ovalIn: circle.insetBy(dx: 3.5, dy: 3.5)).fill()
+            case .done where unread:
+                // One colour keeps the symbol's check a cut-out, as in the sidebar.
+                symbol("checkmark.circle.fill", size: 11, colours: [.labelColor])
+            case .done:
+                symbol("checkmark", size: 9, colours: [.tertiaryLabelColor])
+            case .error where unread:
+                symbol("exclamationmark.circle.fill", size: 11, colours: [.white, .systemRed])
+            case .error:
+                symbol("exclamationmark.circle", size: 11, colours: [.systemRed.withAlphaComponent(0.8)])
+            case .idle:
+                break
+            }
             return true
         }
+        image.accessibilityDescription = summary(of: session)
+        return image
     }
 
     static func summary(of session: Session) -> String {

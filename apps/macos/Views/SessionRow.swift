@@ -176,6 +176,8 @@ struct StatusIcon: View {
     let unread: Bool
     /// Bounces while it needs you, if Settings › Alerts asks for it.
     var animated = false
+    /// Banners and Settings show the state whatever Settings › Alerts says about the sidebar.
+    var always = false
     @AppStorage(BlockedAnimation.key, store: .merlix) private var animation = BlockedAnimation.none.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(AlertState.needsYou.indicatorKey, store: .merlix) private var needsYouShown = true
@@ -194,7 +196,8 @@ struct StatusIcon: View {
     }
 
     private var shown: Bool {
-        switch status {
+        if always { return status != .idle }
+        return switch status {
         case .needsYou: needsYouShown
         case .error: errorShown
         case .done: doneShown
@@ -224,12 +227,14 @@ struct StatusIcon: View {
                 Circle().fill(.orange).padding(4)
             }
         case .done where unread:
+            // Cut out, so the check shows whatever is behind: the theme's tint, a banner's glass.
             ZStack {
                 Circle().fill(.primary)
                 Image(systemName: "checkmark")
                     .font(.system(size: 8, weight: .heavy))
-                    .foregroundStyle(Color(nsColor: .windowBackgroundColor))
+                    .blendMode(.destinationOut)
             }
+            .compositingGroup()
         case .done:
             Image(systemName: "checkmark")
                 .font(.system(size: 10, weight: .semibold))

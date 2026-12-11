@@ -39,9 +39,9 @@ private struct BannerView: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         HStack(alignment: .top, spacing: 10) {
-            if let state = AlertState(banner.status) {
-                AlertStateIcon(state: state, size: 22)
-            }
+            StatusIcon(status: banner.status, unread: true, always: true)
+                .frame(width: 15, height: 15)
+                .padding(.top, 1)
             VStack(alignment: .leading, spacing: 2) {
                 Text(banner.title)
                     .font(.system(size: 13, weight: .semibold))
