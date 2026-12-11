@@ -451,7 +451,9 @@ final class ProjectFiles {
     /// Tracked and untracked files, each once (a conflicted file has an index
     /// entry per side), without the ones deleted but not yet staged.
     nonisolated private static func gitFiles(at root: String) -> [String]? {
-        guard let files = git(["ls-files", "--cached", "--others", "--exclude-standard", "--deduplicate", "-z"], at: root)
+        // Untracked files mean a walk of the whole folder; not at home or the disk root.
+        let others = ProjectIcons.isHomeOrRoot(URL(filePath: root, directoryHint: .isDirectory)) ? [] : ["--others"]
+        guard let files = git(["ls-files", "--cached"] + others + ["--exclude-standard", "--deduplicate", "-z"], at: root)
         else { return nil }
         let deleted = Set(git(["ls-files", "--deleted", "-z"], at: root) ?? [])
         return deleted.isEmpty ? files : files.filter { !deleted.contains($0) }
@@ -476,6 +478,8 @@ final class ProjectFiles {
         guard let walker = FileManager.default.enumerator(
             at: base, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsPackageDescendants])
         else { return [] }
+        // At home or the disk root only the files at the top: below are folders macOS protects.
+        let topOnly = ProjectIcons.isHomeOrRoot(base)
         var paths: [String] = []
         for case let url as URL in walker {
             if skipped.contains(url.lastPathComponent) || walker.level > 8 {
@@ -483,6 +487,7 @@ final class ProjectFiles {
                 continue
             }
             let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            if topOnly && isDirectory { walker.skipDescendants() }
             if !isDirectory {
                 // The enumerator may hand back the real path (/private/tmp for /tmp),
                 // so the folder's own path cannot simply be cut off the front.
