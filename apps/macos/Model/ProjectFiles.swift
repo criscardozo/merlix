@@ -575,6 +575,18 @@ final class ProjectFiles {
             ?? path
     }
 
+    /// What a page in a preview may load beside it: styles, scripts, images, fonts, other pages.
+    nonisolated private static let pageResources: Set<String> = [
+        "css", "js", "mjs", "json", "html", "htm", "xhtml", "svg", "png", "jpg", "jpeg", "gif", "webp", "avif", "ico",
+        "woff", "woff2", "ttf", "otf",
+    ]
+
+    /// Whether a file the page at `path` could load, in its folder or below, is among `changed`.
+    nonisolated private static func touchesPage(at path: String, _ changed: Set<String>) -> Bool {
+        let folder = (path as NSString).deletingLastPathComponent + "/"
+        return changed.contains { $0.hasPrefix(folder) && pageResources.contains(($0 as NSString).pathExtension.lowercased()) }
+    }
+
     private func stopWatching() {
         guard let stream else { return }
         FSEventStreamStop(stream)
@@ -590,8 +602,13 @@ final class ProjectFiles {
         // FSEvents reports real paths: /private/tmp, symlinks followed.
         let changed = Set(relevant)
         let open = [openFile].compactMap { $0 } + (root.flatMap { tabs[$0] } ?? [])
-        for file in open where file.url.isFileURL && changed.contains(Self.realPath(file.url.path(percentEncoded: false))) {
-            file.diskChanged()
+        for file in open where file.url.isFileURL {
+            let path = Self.realPath(file.url.path(percentEncoded: false))
+            if changed.contains(path) {
+                file.diskChanged()
+            } else if file.preview == .document, Self.touchesPage(at: path, changed) {
+                file.reloadPreview()
+            }
         }
         refresh(settling: true)
     }

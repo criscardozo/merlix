@@ -260,8 +260,9 @@ private final class PreviewGuardian: NSObject, WKNavigationDelegate, WKUIDelegat
         guard let url = action.request.url, !action.shouldPerformDownload else {
             return decisionHandler(.cancel, preferences)
         }
+        // No target frame: a link to a new window (target="_blank"), which counts as the main frame.
         let clicked = PreviewPolicy.isRealClick(
-            action.navigationType, mainFrame: action.targetFrame?.isMainFrame ?? false, button: action.buttonNumber,
+            action.navigationType, mainFrame: action.targetFrame?.isMainFrame ?? true, button: action.buttonNumber,
             event: NSApp.currentEvent, window: webView.window)
         let decision = PreviewPolicy.decide(url, page: page, folder: folder, userClicked: clicked)
         switch decision {
