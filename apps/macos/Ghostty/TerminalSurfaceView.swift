@@ -16,13 +16,16 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
     let workingDirectory: String
     var pwd: String?
     var currentDirectory: String { pwd ?? workingDirectory }
+    /// First responder in its window.
     private var focused = false
+    /// What libghostty was last told: first responder in the key window.
+    private var surfaceFocused = false
     private var markedText = NSMutableAttributedString()
     private var keyTextAccumulator: [String]?
     private var lastPerformKeyEvent: TimeInterval?
     private var cursor: NSCursor = .iBeam
     private var pressureStage = 0
-    private var screenObserver: NSObjectProtocol?
+    private var windowObservers: [NSObjectProtocol] = []
 
     init(sessionID: UUID, workingDirectory: String, initialInput: String?, environment: [String: String]) {
         self.sessionID = sessionID
@@ -76,7 +79,7 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
     }
 
     isolated deinit {
-        if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
+        windowObservers.forEach(NotificationCenter.default.removeObserver)
         if let surface { ghostty_surface_free(surface) }
     }
 
@@ -130,19 +133,26 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
-        screenObserver = nil
+        windowObservers.forEach(NotificationCenter.default.removeObserver)
+        windowObservers = []
         guard let window else {
             // Taken out of the window (another session shown): AppKit does not
             // always resign first responder, so the surface would stay focused.
             setFocused(false)
             return
         }
-        screenObserver = NotificationCenter.default.addObserver(
+        let center = NotificationCenter.default
+        windowObservers.append(center.addObserver(
             forName: NSWindow.didChangeScreenNotification, object: window, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateDisplayID() }
+        })
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+            windowObservers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.syncSurfaceFocus() }
+            })
         }
+        syncSurfaceFocus()
         updateDisplayID()
         viewDidChangeBackingProperties()
     }
@@ -190,11 +200,22 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
     }
 
     private func setFocused(_ value: Bool) {
-        guard let surface, focused != value else { return }
+        guard surface != nil, focused != value else { return }
         focused = value
-        ghostty_surface_set_focus(surface, value)
+        syncSurfaceFocus()
         SecureInput.shared.focusChanged(self, focused: value)
         if value { emit(.focused) }
+    }
+
+    /// Focused for libghostty only while the window is key as well, so the
+    /// cursor stops blinking and focus-reporting programs hear a focus-out
+    /// when another app, or Settings, is in front.
+    private func syncSurfaceFocus() {
+        guard let surface else { return }
+        let value = focused && window?.isKeyWindow == true
+        guard value != surfaceFocused else { return }
+        surfaceFocused = value
+        ghostty_surface_set_focus(surface, value)
     }
 
     // MARK: Cursor
