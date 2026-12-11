@@ -39,7 +39,15 @@ final class ClaudeHooks {
 
     /// Sent by every hook; anything else on localhost is ignored.
     let token = UUID().uuidString
-    private(set) var settingsURL: URL?
+    private var settingsFile: URL?
+    /// macOS clears files left unopened in $TMPDIR for days, so it is written
+    /// again if it went while Merlix ran.
+    var settingsURL: URL? {
+        if let settingsFile, FileManager.default.fileExists(atPath: settingsFile.path) { return settingsFile }
+        guard let port else { return nil }
+        settingsFile = writeSettings(port: port)
+        return settingsFile
+    }
     var onEvent: ((HookEvent) -> Void)?
 
     private var acceptSource: DispatchSourceRead?
@@ -58,7 +66,7 @@ final class ClaudeHooks {
         Self.removeStaleFiles()
         guard let port = listen() else { return }
         self.port = port
-        settingsURL = writeSettings(port: port)
+        settingsFile = writeSettings(port: port)
     }
 
     private var port: UInt16?
@@ -72,7 +80,7 @@ final class ClaudeHooks {
     }
 
     func removeSettings() {
-        if let settingsURL { try? FileManager.default.removeItem(at: settingsURL) }
+        if let settingsFile { try? FileManager.default.removeItem(at: settingsFile) }
     }
 
     // MARK: Settings file
