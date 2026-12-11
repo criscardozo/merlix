@@ -19,6 +19,28 @@ struct RootView: View {
     @State private var fullScreen = false
 
     private var leadingInset: CGFloat { fullScreen ? 12 : trafficLightsWidth }
+    @State private var windowWidth: CGFloat = 0
+
+    // The terminal keeps at least this much room; the panels give way, files first,
+    // and get their own widths back when the window grows again.
+    private static let cardMinimum: CGFloat = 320
+    private static let sidebarMinimum: CGFloat = 180
+    private static let filesMinimum: CGFloat = 240
+
+    private var shownFilesWidth: CGFloat {
+        let room = windowWidth - Self.cardMinimum - (sidebarVisible ? Self.sidebarMinimum : 0)
+        return windowWidth > 0 ? max(Self.filesMinimum, min(filesWidth, room)) : filesWidth
+    }
+
+    private var shownSidebarWidth: CGFloat {
+        let room = windowWidth - Self.cardMinimum - (filesVisible ? shownFilesWidth : 0)
+        return windowWidth > 0 ? max(Self.sidebarMinimum, min(sidebarWidth, room)) : sidebarWidth
+    }
+
+    /// Room for the panels on show at their narrowest, beside the terminal.
+    private var minimumWidth: CGFloat {
+        Self.cardMinimum + (sidebarVisible ? Self.sidebarMinimum : 0) + (filesVisible ? Self.filesMinimum : 0)
+    }
 
     /// Sidebar and Tabs: projects in the sidebar, the selected one's sessions as tabs.
     private var projectTabs: Bool { sidebarVisible && sidebarStyle == SidebarStyle.tabs.rawValue }
@@ -28,7 +50,7 @@ struct RootView: View {
         HStack(spacing: 0) {
             if sidebarVisible {
                 SidebarView()
-                    .frame(width: sidebarWidth)
+                    .frame(width: shownSidebarWidth)
                     .transition(.move(edge: .leading).combined(with: .opacity))
                     // Above the card, so the usage hover card can overhang it.
                     .zIndex(1)
@@ -41,15 +63,15 @@ struct RootView: View {
                 .padding(sidebarVisible ? EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: filesVisible ? 0 : 8) : EdgeInsets())
             if filesVisible {
                 FilesPanel()
-                    .frame(width: filesWidth)
+                    .frame(width: shownFilesWidth)
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
         .overlay(alignment: .topTrailing) {
             if filesVisible {
-                SidebarResizeHandle(width: $filesWidth, range: 300...900, standard: 440, growsLeftward: true)
+                SidebarResizeHandle(width: Binding(get: { shownFilesWidth }, set: { filesWidth = $0 }), range: 300...900, standard: 440, growsLeftward: true)
                     .padding(.top, titleBarHeight)
-                    .offset(x: -filesWidth + 5)
+                    .offset(x: -shownFilesWidth + 5)
             }
         }
         .animation(.smooth(duration: 0.25), value: filesVisible)
@@ -65,15 +87,17 @@ struct RootView: View {
         .overlay(alignment: .topLeading) {
             // Above the card, so the whole gap between sidebar and card grabs.
             if sidebarVisible {
-                SidebarResizeHandle(width: $sidebarWidth, standard: 260)
+                SidebarResizeHandle(width: Binding(get: { shownSidebarWidth }, set: { sidebarWidth = $0 }), standard: 260)
                     .padding(.top, titleBarHeight)
-                    .offset(x: sidebarWidth - 5)
+                    .offset(x: shownSidebarWidth - 5)
             }
         }
         .animation(.smooth(duration: 0.25), value: sidebarVisible)
         .overlay { BannerLayer() }
         .overlay(alignment: .top) { PaletteLayer() }
         .background { WindowTint() }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
+        .frame(minWidth: minimumWidth, minHeight: 360)
         // Everything here is drawn over the theme's tint, so text, materials and
         // controls take their light or dark look from the theme, not from macOS.
         .preferredColorScheme(GhosttyRuntime.shared.background.isDark ? .dark : .light)

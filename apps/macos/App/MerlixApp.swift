@@ -45,6 +45,7 @@ struct MerlixApp: App {
                 .environment(Workspace.shared)
         }
         .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentMinSize)
         .defaultSize(width: 1320, height: 840)
         .commands { MerlixCommands() }
 
