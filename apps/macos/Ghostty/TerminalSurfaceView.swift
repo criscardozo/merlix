@@ -29,6 +29,9 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
     private var pressureStage = 0
     private var windowObservers: [NSObjectProtocol] = []
     private var mouseMonitor: Any?
+    /// The link under the pointer, in the bottom corner as Ghostty shows it.
+    private var hoverLabel: HoverLabel?
+    private var mousePoint: NSPoint?
     /// The mouse-down only moved focus here, so its mouse-up is not the program's either.
     private var suppressNextLeftMouseUp = false
 
@@ -253,6 +256,44 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
         ghostty_surface_set_focus(surface, value)
     }
 
+    // MARK: Hovered link
+
+    func showHoverLink(_ link: String?) {
+        guard let link, !link.isEmpty else {
+            hoverLabel?.removeFromSuperview()
+            hoverLabel = nil
+            return
+        }
+        let label = hoverLabel ?? {
+            let label = HoverLabel(labelWithString: "")
+            label.font = .systemFont(ofSize: 11)
+            label.textColor = .secondaryLabelColor
+            label.lineBreakMode = .byTruncatingMiddle
+            label.drawsBackground = true
+            label.backgroundColor = .windowBackgroundColor
+            label.wantsLayer = true
+            label.layer?.cornerRadius = 4
+            label.layer?.masksToBounds = true
+            addSubview(label)
+            hoverLabel = label
+            return label
+        }()
+        label.stringValue = " \(link) "
+        placeHoverLabel()
+    }
+
+    /// Bottom left, or bottom right while the pointer is over the left spot.
+    private func placeHoverLabel() {
+        guard let label = hoverLabel else { return }
+        var size = label.fittingSize
+        size.width = min(size.width, max(bounds.width - 16, 0))
+        var frame = NSRect(origin: NSPoint(x: 4, y: 4), size: size)
+        if let mousePoint, frame.insetBy(dx: -4, dy: -4).contains(mousePoint) {
+            frame.origin.x = bounds.width - size.width - 4
+        }
+        label.frame = frame
+    }
+
     // MARK: Cursor
 
     func setCursorShape(_ shape: ghostty_action_mouse_shape_e) {
@@ -347,6 +388,8 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
     override func mouseMoved(with event: NSEvent) {
         guard let surface else { return }
         let point = convert(event.locationInWindow, from: nil)
+        mousePoint = point
+        if hoverLabel != nil { placeHoverLabel() }
         ghostty_surface_mouse_pos(surface, point.x, frame.height - point.y, Self.mods(event.modifierFlags))
     }
 
@@ -360,6 +403,7 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
     }
 
     override func mouseExited(with event: NSEvent) {
+        mousePoint = nil
         guard let surface, NSEvent.pressedMouseButtons == 0 else { return }
         // Negative coordinates tell libghostty the cursor left the viewport.
         ghostty_surface_mouse_pos(surface, -1, -1, Self.mods(event.modifierFlags))
@@ -847,6 +891,11 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
         else { return nil }
         return Unmanaged<CFString>.fromOpaque(pointer).takeUnretainedValue() as String
     }
+}
+
+/// Clicks go through to the terminal under it.
+private final class HoverLabel: NSTextField {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 // MARK: Drag and drop

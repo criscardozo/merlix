@@ -558,6 +558,21 @@ final class Workspace {
         save()
     }
 
+    /// Ghostty's prompt_surface_title and prompt_tab_title, which work in every layout.
+    func promptRename(_ session: Session) {
+        guard sessions.contains(where: { $0.id == session.id }) else { return }
+        let alert = NSAlert()
+        alert.messageText = "Rename Session"
+        let field = NSTextField(string: session.name.isEmpty ? session.displayName : session.name)
+        field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        alert.addButton(withTitle: "Rename")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        rename(session, to: field.stringValue)
+    }
+
     func close(_ session: Session, undoable: Bool = true) {
         if undoable, let index = sessions.firstIndex(where: { $0.id == session.id }) {
             remember(.session(record(of: session), index: index))
@@ -926,6 +941,11 @@ final class Workspace {
             guard let session else { return }
             DispatchQueue.main.async { [weak self] in
                 self?.requestClose(session)
+            }
+        case .renameSession:
+            guard let session else { return }
+            DispatchQueue.main.async { [weak self] in
+                self?.promptRename(session)
             }
         case .title(let title):
             guard let session = main else { return }

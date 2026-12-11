@@ -19,8 +19,10 @@ nonisolated enum TerminalEvent: Sendable {
     case newSession
     case gotoSession(Int32)
     case closeRequested(processAlive: Bool)
-    /// Close the whole session, every pane (Ghostty's close_tab).
+    /// Close the whole session, every pane (Ghostty's close_tab and close_window).
     case closeSession
+    /// Ask for a new session name (Ghostty's prompt_surface_title, prompt_tab_title).
+    case renameSession
     case commandPalette
     case searchStarted(needle: String?)
     case searchEnded
@@ -88,6 +90,7 @@ nonisolated private enum RuntimeAction: Sendable {
     case secureInput(Bool?)
     case background(TerminalBackground)
     case undo
+    case hoverLink(String?)
     case acknowledge
 }
 
@@ -338,6 +341,16 @@ final class GhosttyRuntime {
             // A session is a tab; closing the others or those to the right is not supported.
             guard action.action.close_tab_mode == GHOSTTY_ACTION_CLOSE_TAB_MODE_THIS else { return nil }
             decoded = .surface(.closeSession)
+        case GHOSTTY_ACTION_CLOSE_WINDOW:
+            // The window holds every session; closing one is what a terminal window would be.
+            decoded = .surface(.closeSession)
+        case GHOSTTY_ACTION_PROMPT_TITLE:
+            guard action.action.prompt_title != GHOSTTY_PROMPT_TITLE_WINDOW else { return nil }
+            decoded = .surface(.renameSession)
+        case GHOSTTY_ACTION_MOUSE_OVER_LINK:
+            let link = action.action.mouse_over_link
+            decoded = .hoverLink(link.len > 0 && link.url != nil
+                ? String(decoding: Data(bytes: link.url, count: link.len), as: UTF8.self) : nil)
         case GHOSTTY_ACTION_TOGGLE_FULLSCREEN:
             decoded = .toggleFullScreen
         case GHOSTTY_ACTION_SET_TITLE:
@@ -501,6 +514,8 @@ final class GhosttyRuntime {
             SecureInput.shared.set(on, for: view)
         case .undo:
             return undoHandler?() ?? false
+        case .hoverLink(let link):
+            view?.showHoverLink(link)
         case .acknowledge:
             break
         }
