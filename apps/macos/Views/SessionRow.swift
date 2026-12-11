@@ -333,16 +333,18 @@ struct Marquee<Content: View>: View {
     }
 }
 
-/// An open arc that spins, like the activity ring in the sidebar mockups.
+/// An open arc that spins, like the activity ring in the sidebar mockups; it
+/// stands still while Reduce Motion is on.
 struct Spinner: View {
     @State private var spinning = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Circle()
             .trim(from: 0.08, to: 0.82)
             .stroke(.primary, style: StrokeStyle(lineWidth: 1.75, lineCap: .round))
-            .rotationEffect(.degrees(spinning ? 360 : 0))
-            .animation(.linear(duration: 1).repeatForever(autoreverses: false), value: spinning)
+            .rotationEffect(.degrees(spinning && !reduceMotion ? 360 : 0))
+            .animation(reduceMotion ? nil : .linear(duration: 1).repeatForever(autoreverses: false), value: spinning)
             .padding(1)
             .onAppear { spinning = true }
     }

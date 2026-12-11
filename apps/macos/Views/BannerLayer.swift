@@ -5,6 +5,7 @@ import SwiftUI
 struct BannerLayer: View {
     @Environment(Workspace.self) private var workspace
     @AppStorage(BannerPosition.key, store: .merlix) private var position = BannerPosition.topTrailing.rawValue
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let place = BannerPosition(rawValue: position) ?? .topTrailing
@@ -20,7 +21,8 @@ struct BannerLayer: View {
         VStack(spacing: 8) {
             ForEach(place.isTop ? workspace.banners.reversed() : workspace.banners) { banner in
                 BannerView(banner: banner)
-                    .transition(.move(edge: place.isTop ? .top : .bottom).combined(with: .opacity))
+                    // With Reduce Motion they fade instead of sliding.
+                    .transition(reduceMotion ? .opacity : .move(edge: place.isTop ? .top : .bottom).combined(with: .opacity))
             }
         }
         .frame(width: 340)
