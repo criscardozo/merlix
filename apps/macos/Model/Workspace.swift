@@ -497,6 +497,8 @@ final class Workspace {
     }
 
     func select(_ id: UUID?) {
+        // A notification or link can name a session closed since.
+        guard id == nil || sessions.contains(where: { $0.id == id }) else { return }
         selectedSessionID = id
         if let session = selectedSession {
             if let path = project(for: session)?.path { lastTab[path] = session.id }
@@ -573,6 +575,7 @@ final class Workspace {
         let position = ordered.firstIndex { $0.id == session.id }
         sessions.removeAll { $0.id == session.id }
         banners.removeAll { $0.sessionID == session.id }
+        Notifier.shared.remove(sessionID: session.id)
         if selectedSessionID == session.id {
             let siblings = path.map(folderSessions) ?? []
             let remaining = siblings.isEmpty ? orderedSessions : siblings
@@ -1438,7 +1441,8 @@ final class Workspace {
         for session in orderedSessions where startsAtLaunch(session) || resumed.contains(session.id.uuidString) {
             start(session)
         }
-        select(snapshot.selectedSessionID ?? orderedSessions.first?.id)
+        let selected = snapshot.selectedSessionID.flatMap { id in sessions.first { $0.id == id } }
+        select(selected?.id ?? orderedSessions.first?.id)
     }
 
     /// Keeps an unreadable workspace.json from being replaced by an empty workspace, and says so.
