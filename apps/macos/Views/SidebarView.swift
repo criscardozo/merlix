@@ -260,7 +260,7 @@ struct SidebarView: View {
         Button("Restart Session") { workspace.requestRestart(session) }
         Divider()
         Button("Close Session", role: .destructive) {
-            workspace.requestClose(session, processAlive: session.isRunning)
+            workspace.requestClose(session)
         }
     }
 

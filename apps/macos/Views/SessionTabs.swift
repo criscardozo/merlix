@@ -128,7 +128,7 @@ private struct SessionTab: View {
                     .opacity(hovering ? 0 : 1)
                 if hovering {
                     Button {
-                        workspace.requestClose(session, processAlive: session.surfaceView?.needsConfirmClose ?? false)
+                        workspace.requestClose(session)
                     } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 9, weight: .bold))

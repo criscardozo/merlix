@@ -572,8 +572,8 @@ final class Workspace {
         relaunchIfIdle()
     }
 
-    func requestClose(_ session: Session, processAlive: Bool) {
-        if processAlive {
+    func requestClose(_ session: Session) {
+        if session.needsConfirmClose {
             let alert = NSAlert()
             alert.messageText = "Close “\(session.displayName)”?"
             alert.informativeText = "A process is still running in this session and will be terminated."
@@ -609,7 +609,7 @@ final class Workspace {
     }
 
     func requestRestart(_ session: Session) {
-        if session.paneHost != nil, session.allSurfaces.contains(where: \.needsConfirmClose) {
+        if session.needsConfirmClose {
             let alert = NSAlert()
             alert.messageText = "Restart “\(session.displayName)”?"
             alert.informativeText = "Claude Code picks up its conversation again. Anything else running in it is stopped; its splits come back as new shells."
@@ -731,7 +731,7 @@ final class Workspace {
     /// session; any other pane just goes away.
     func requestClose(_ surface: TerminalSurfaceView, in session: Session, processAlive: Bool) {
         guard surface !== session.surfaceView, let host = session.paneHost else {
-            requestClose(session, processAlive: processAlive)
+            requestClose(session)
             return
         }
         if processAlive {
@@ -892,7 +892,7 @@ final class Workspace {
         case .closeSession:
             guard let session else { return }
             DispatchQueue.main.async { [weak self] in
-                self?.requestClose(session, processAlive: session.allSurfaces.contains { $0.needsConfirmClose })
+                self?.requestClose(session)
             }
         case .title(let title):
             session?.title = title

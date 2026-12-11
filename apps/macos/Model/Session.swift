@@ -115,6 +115,8 @@ final class Session: Identifiable {
 
     var activeSurface: TerminalSurfaceView? { focusedSurface ?? surfaceView }
     var allSurfaces: [TerminalSurfaceView] { paneHost?.surfaces ?? [] }
+    /// A process is alive in one of its panes, so closing or restarting it should ask first.
+    var needsConfirmClose: Bool { allSurfaces.contains(where: \.needsConfirmClose) }
 
     init(
         id: UUID = UUID(), projectID: UUID, name: String, command: String, lastActivity: Date = .now,
