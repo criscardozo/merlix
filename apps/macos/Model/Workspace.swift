@@ -1143,9 +1143,11 @@ final class Workspace {
             // really waits sends permission_prompt about 6 s in; until then the
             // row shows it without a sound or notification, and without one it
             // goes back to what it showed before.
-            let previous = session.pendingPermission ?? PendingPermission(
+            var previous = session.pendingPermission ?? PendingPermission(
                 status: session.status, kind: session.statusKind, message: session.statusMessage,
                 unread: session.unread, lastActivity: session.lastActivity)
+            // A second request waits its own time, not what is left of the first's.
+            previous.id = UUID()
             set(session, to: .needsYou, kind: Self.permissionSubtitle(event.toolName),
                 message: event.detail ?? event.message, announcing: false)
             session.pendingPermission = previous
@@ -1160,10 +1162,14 @@ final class Workspace {
         case "Notification":
             switch event.notificationType {
             case "permission_prompt":
-                // The dialog is really waiting: now it is worth a sound and a notification.
-                guard session.pendingPermission != nil, session.status == .needsYou else { break }
-                session.pendingPermission = nil
-                announce(session)
+                // A dialog is really waiting, whatever came in meanwhile (a subagent's
+                // tool calls, the quiet timeout): now it is worth a sound and a notification.
+                if session.pendingPermission != nil, session.status == .needsYou {
+                    session.pendingPermission = nil
+                    announce(session)
+                } else if session.status != .needsYou {
+                    set(session, to: .needsYou, kind: Self.permissionSubtitle(nil), message: event.message)
+                }
             case "elicitation_url_dialog":
                 // An MCP server asking you to sign in or confirm something in the browser.
                 set(session, to: .needsYou, kind: "Wants you to open a link", message: event.message)
@@ -1285,11 +1291,14 @@ final class Workspace {
 
     private func set(_ session: Session, to status: SessionStatus, kind: String? = nil, message: String? = nil,
                      announcing: Bool = true) {
+        // A question or dialog arriving while a permission request is still
+        // unconfirmed (shown, but quietly) is worth the alert the request never got.
+        let supersedesPending = announcing && session.pendingPermission != nil
         session.pendingPermission = nil
         let settled = status == .needsYou || status == .error || status == .done
         session.statusKind = settled ? kind : nil
         session.statusMessage = settled ? message : nil
-        guard session.status != status else { return }
+        guard session.status != status || supersedesPending else { return }
         session.status = status
         session.lastActivity = .now
         if settled {

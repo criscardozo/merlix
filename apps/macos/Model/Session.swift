@@ -216,7 +216,7 @@ final class SearchState {
 /// What a session showed before a permission request, to go back to quietly if
 /// no dialog turns out to be waiting.
 struct PendingPermission {
-    let id = UUID()
+    var id = UUID()
     let status: SessionStatus
     let kind: String?
     let message: String?
