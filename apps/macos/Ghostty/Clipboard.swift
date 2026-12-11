@@ -24,10 +24,13 @@ nonisolated enum Clipboard {
             for i in 0..<mimesLen {
                 guard let ptr = mimes[i] else { continue }
                 let mime = String(cString: ptr)
-                guard !contents.contains(where: { $0.mime == mime }),
-                      let type = pasteboardType(forMime: mime),
-                      let data = pasteboard.data(forType: type)
-                else { continue }
+                guard !contents.contains(where: { $0.mime == mime }) else { continue }
+                // Files copied in Finder paste as their paths, as a drop does.
+                if mime.hasPrefix("text/plain") {
+                    if let text = text(in: pasteboard) { contents.append((mime, Data(text.utf8))) }
+                    continue
+                }
+                guard let type = pasteboardType(forMime: mime), let data = pasteboard.data(forType: type) else { continue }
                 contents.append((mime, data))
             }
         }
@@ -157,6 +160,28 @@ nonisolated enum Clipboard {
         }
     }
 
+    /// What a paste or drop types: files as shell-escaped paths, anything else as its text.
+    static func text(in pasteboard: NSPasteboard) -> String? {
+        let strings = (pasteboard.pasteboardItems ?? []).compactMap { item -> String? in
+            if let plist = item.propertyList(forType: .fileURL),
+               let url = NSURL(pasteboardPropertyList: plist, ofType: .fileURL) as URL?, url.isFileURL {
+                return shellEscape(url.path)
+            }
+            return item.string(forType: .string)
+        }
+        return strings.isEmpty ? nil : strings.joined(separator: " ")
+    }
+
+    /// Same characters Ghostty escapes for dropped paths.
+    static func shellEscape(_ path: String) -> String {
+        var result = ""
+        for character in path {
+            if "\\ ()[]{}<>\"'`!#$&;|*?\t".contains(character) { result.append("\\") }
+            result.append(character)
+        }
+        return result
+    }
+
     private static func pasteboardType(forMime mime: String) -> NSPasteboard.PasteboardType? {
         let base = mime.split(separator: ";").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? mime
         switch base {
@@ -170,7 +195,9 @@ nonisolated enum Clipboard {
     }
 
     private static func availableMimes(in pasteboard: NSPasteboard) -> [String] {
-        (pasteboard.types ?? []).compactMap { type in
+        let types = pasteboard.types ?? []
+        let fileText = types.contains(.fileURL) && !types.contains(.string) ? ["text/plain"] : []
+        return fileText + types.compactMap { type in
             switch type {
             case .string: "text/plain"
             case .html: "text/html"

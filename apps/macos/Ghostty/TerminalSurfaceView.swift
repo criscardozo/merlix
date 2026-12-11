@@ -835,15 +835,7 @@ extension TerminalSurfaceView {
     /// Dropped files arrive as shell-escaped paths, text as is. Both go through
     /// libghostty's paste path, so paste protection still applies.
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        let items = sender.draggingPasteboard.pasteboardItems ?? []
-        let strings = items.compactMap { item -> String? in
-            if let plist = item.propertyList(forType: .fileURL),
-               let url = NSURL(pasteboardPropertyList: plist, ofType: .fileURL) as URL?, url.isFileURL {
-                return Self.shellEscape(url.path)
-            }
-            return item.string(forType: .string)
-        }
-        return pasteText(strings.joined(separator: " "))
+        pasteText(Clipboard.text(in: sender.draggingPasteboard) ?? "")
     }
 
     /// Files as shell-escaped paths, as if they had been dropped here; relative
@@ -854,9 +846,9 @@ extension TerminalSurfaceView {
         _ = pasteText(paths.map { url in
             let path = url.deletingLastPathComponent().resolvingSymlinksInPath().appending(path: url.lastPathComponent).path
             if let base, path.hasPrefix(base), path.count > base.count {
-                return Self.shellEscape(String(path.dropFirst(base.count)))
+                return Clipboard.shellEscape(String(path.dropFirst(base.count)))
             }
-            return Self.shellEscape(url.path)
+            return Clipboard.shellEscape(url.path)
         }.joined(separator: " "))
     }
 
@@ -865,15 +857,5 @@ extension TerminalSurfaceView {
         window?.makeFirstResponder(self)
         text.withCString { ghostty_surface_paste_text(surface, $0, UInt(strlen($0))) }
         return true
-    }
-
-    /// Same characters Ghostty escapes for dropped paths.
-    private static func shellEscape(_ path: String) -> String {
-        var result = ""
-        for character in path {
-            if "\\ ()[]{}<>\"'`!#$&;|*?\t".contains(character) { result.append("\\") }
-            result.append(character)
-        }
-        return result
     }
 }
