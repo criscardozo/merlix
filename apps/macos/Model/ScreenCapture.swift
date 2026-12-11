@@ -68,12 +68,12 @@ enum ScreenCapture {
     private static func askForPermission() {
         // Puts Merlix in the list, and asks the first time.
         CGRequestScreenCaptureAccess()
-        let alert = NSAlert()
-        alert.messageText = "Merlix needs Screen Recording permission"
-        alert.informativeText = "Turn on Merlix in System Settings › Privacy & Security › Screen & System Audio Recording. macOS may ask to reopen Merlix afterwards."
-        alert.addButton(withTitle: "Open System Settings")
-        alert.addButton(withTitle: "Cancel")
-        if alert.runModal() == .alertFirstButtonReturn { openSystemSettings() }
+        if NSAlert.confirm(
+            "Merlix needs Screen Recording permission",
+            detail: "Turn on Merlix in System Settings › Privacy & Security › Screen & System Audio Recording. macOS may ask to reopen Merlix afterwards.",
+            button: "Open System Settings") {
+            openSystemSettings()
+        }
     }
 
     static func openSystemSettings() {

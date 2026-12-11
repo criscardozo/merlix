@@ -215,11 +215,14 @@ final class Workspace {
 
     /// The session in a folder that most wants you, for its sidebar row.
     func mostUrgent(_ path: String) -> Session? {
-        folderSessions(path).enumerated().min { a, b in
-            if a.element.activityRank != b.element.activityRank { return a.element.activityRank < b.element.activityRank }
-            if a.element.lastActivity != b.element.lastActivity { return a.element.lastActivity > b.element.lastActivity }
-            return a.offset < b.offset
-        }?.element
+        folderSessions(path).enumerated().min(by: Self.moreUrgent)?.element
+    }
+
+    /// Activity order: rank, then the most recent, then the given order.
+    private static func moreUrgent(_ a: (offset: Int, element: Session), _ b: (offset: Int, element: Session)) -> Bool {
+        if a.element.activityRank != b.element.activityRank { return a.element.activityRank < b.element.activityRank }
+        if a.element.lastActivity != b.element.lastActivity { return a.element.lastActivity > b.element.lastActivity }
+        return a.offset < b.offset
     }
 
     /// The tab each folder showed last, so going back to a project returns to it.
@@ -246,11 +249,7 @@ final class Workspace {
 
     /// Sessions by what most wants you, most recent first within each kind.
     var sessionsByActivity: [Session] {
-        orderedSessions.enumerated().sorted { a, b in
-            if a.element.activityRank != b.element.activityRank { return a.element.activityRank < b.element.activityRank }
-            if a.element.lastActivity != b.element.lastActivity { return a.element.lastActivity > b.element.lastActivity }
-            return a.offset < b.offset
-        }.map(\.element)
+        orderedSessions.enumerated().sorted(by: Self.moreUrgent).map(\.element)
     }
 
     /// What the Dock badge shows: sessions in the states Settings › Alerts picks,
@@ -473,14 +472,10 @@ final class Workspace {
     func requestRemoveProject(_ project: Project) {
         let running = sessions(in: project).filter { $0.paneHost != nil }
         if !running.isEmpty {
-            let alert = NSAlert()
-            alert.messageText = "Remove “\(project.name)”?"
-            alert.informativeText = running.count == 1
+            let detail = running.count == 1
                 ? "Its running session will be closed. This can’t be undone."
                 : "Its \(running.count) running sessions will be closed. This can’t be undone."
-            alert.addButton(withTitle: "Remove")
-            alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            guard NSAlert.confirm("Remove “\(project.name)”?", detail: detail, button: "Remove") else { return }
         }
         removeProject(project)
     }
@@ -597,10 +592,7 @@ final class Workspace {
         if undoable, let index = sessions.firstIndex(where: { $0.id == session.id }) {
             remember(.session(record(of: session), index: index))
         }
-        for surface in session.allSurfaces { surface.destroy() }
-        session.paneHost?.removeFromSuperview()
-        session.paneHost = nil
-        session.surfaceView = nil
+        tearDown(session)
         // As tabs, the next tab of the same project takes its place while there is one.
         let path = SidebarStyle.projectTabs ? project(for: session)?.path : nil
         let ordered = path.map(folderSessions) ?? orderedSessions
@@ -621,12 +613,10 @@ final class Workspace {
 
     func requestClose(_ session: Session) {
         if session.needsConfirmClose {
-            let alert = NSAlert()
-            alert.messageText = "Close “\(session.displayName)”?"
-            alert.informativeText = "A process is still running in this session and will be terminated."
-            alert.addButton(withTitle: "Close")
-            alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            guard NSAlert.confirm(
+                "Close “\(session.displayName)”?",
+                detail: "A process is still running in this session and will be terminated.", button: "Close")
+            else { return }
         }
         close(session)
     }
@@ -663,24 +653,22 @@ final class Workspace {
     func restartRunningSessions() {
         let running = orderedSessions.filter { $0.paneHost != nil }
         guard !running.isEmpty else { return }
-        let alert = NSAlert()
-        alert.messageText = running.count == 1 ? "Restart the running session?" : "Restart \(running.count) running sessions?"
-        alert.informativeText = "Claude Code picks up its conversation again. Anything else running in them is stopped; their splits come back as new shells."
-        alert.addButton(withTitle: "Restart")
-        alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard NSAlert.confirm(
+            running.count == 1 ? "Restart the running session?" : "Restart \(running.count) running sessions?",
+            detail: "Claude Code picks up its conversation again. Anything else running in them is stopped; their splits come back as new shells.",
+            button: "Restart")
+        else { return }
         for session in running { restart(session) }
         select(selectedSessionID)
     }
 
     func requestRestart(_ session: Session) {
         if session.needsConfirmClose {
-            let alert = NSAlert()
-            alert.messageText = "Restart “\(session.displayName)”?"
-            alert.informativeText = "Claude Code picks up its conversation again. Anything else running in it is stopped; its splits come back as new shells."
-            alert.addButton(withTitle: "Restart")
-            alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            guard NSAlert.confirm(
+                "Restart “\(session.displayName)”?",
+                detail: "Claude Code picks up its conversation again. Anything else running in it is stopped; its splits come back as new shells.",
+                button: "Restart")
+            else { return }
         }
         restart(session)
         select(selectedSessionID)
@@ -688,10 +676,7 @@ final class Workspace {
 
     private func restart(_ session: Session) {
         session.savedPanes = session.paneHost?.layout(main: session.surfaceView, focused: session.focusedSurface)
-        for surface in session.allSurfaces { surface.destroy() }
-        session.paneHost?.removeFromSuperview()
-        session.paneHost = nil
-        session.surfaceView = nil
+        tearDown(session)
         session.focusedSurface = nil
         session.search = nil
         session.title = nil
@@ -704,6 +689,14 @@ final class Workspace {
         session.unread = false
         start(session)
         session.generation += 1
+    }
+
+    /// Ends every pane's process and lets go of the views, for close and restart.
+    private func tearDown(_ session: Session) {
+        for surface in session.allSurfaces { surface.destroy() }
+        session.paneHost?.removeFromSuperview()
+        session.paneHost = nil
+        session.surfaceView = nil
     }
 
     /// Creates the terminal the first time a session is shown. Restored sessions
@@ -801,12 +794,9 @@ final class Workspace {
             return
         }
         if processAlive {
-            let alert = NSAlert()
-            alert.messageText = "Close this pane?"
-            alert.informativeText = "A process is still running in it and will be terminated."
-            alert.addButton(withTitle: "Close")
-            alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            guard NSAlert.confirm(
+                "Close this pane?", detail: "A process is still running in it and will be terminated.", button: "Close")
+            else { return }
         }
         // Back in its place first, so Undo Close knows where it was.
         host.unzoom()

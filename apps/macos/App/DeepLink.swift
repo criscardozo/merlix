@@ -19,13 +19,12 @@ enum DeepLink {
 
     /// Asks before a link starts a session that is not running.
     static var confirmStart: (Session, Project) -> Bool = { session, project in
-        let alert = NSAlert()
-        alert.messageText = "Open “\(Workspace.shared.sessions(in: project).first === session ? project.name : session.displayName)”?"
+        let name = Workspace.shared.sessions(in: project).first === session ? project.name : session.displayName
         let command = session.command.isEmpty ? "a shell" : session.command
-        alert.informativeText = "A link asks to open this session, which is not running. Opening it starts \(command) in \(project.displayPath)."
-        alert.addButton(withTitle: "Open")
-        alert.addButton(withTitle: "Cancel")
-        return alert.runModal() == .alertFirstButtonReturn
+        return NSAlert.confirm(
+            "Open “\(name)”?",
+            detail: "A link asks to open this session, which is not running. Opening it starts \(command) in \(project.displayPath).",
+            button: "Open")
     }
 
     /// The session the link names, or nil when it is malformed or names nothing.
