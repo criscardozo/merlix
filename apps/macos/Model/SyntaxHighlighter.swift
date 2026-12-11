@@ -113,13 +113,14 @@ struct SyntaxHighlighter {
         case "yml", "yaml", "toml", "ini", "conf", "env":
             return Language(
                 opaque: [spacedHashComments + "|" + quoted],
-                rules: [(#"^\s*-?\s*([A-Za-z0-9_.\-]+)\s*[:=]"#, .key), (#"^\s*(\[[^\]]+\])"#, .type),
+                // [ \t], not \s: \s crosses newlines, and every blank line would rescan the rest.
+                rules: [(#"^[ \t]*-?[ \t]*([A-Za-z0-9_.\-]+)[ \t]*[:=]"#, .key), (#"^[ \t]*(\[[^\]\n]+\])"#, .type),
                         words("true false null yes no on off"), number])
         case "md", "markdown":
             return Language(
                 opaque: [#"(<!--[\s\S]*?-->)|(```[\s\S]*?```|`[^`\n]+`)"#],
                 rules: [(#"^(#{1,6} .*)$"#, .keyword), (#"(\*\*[^*\n]+\*\*|__[^_\n]+__)"#, .type),
-                        (#"(\[[^\]\n]+\]\([^)\n]+\))"#, .function), (#"^\s*([-*+]|\d+\.) "#, .number)])
+                        (#"(\[[^\]\n]+\]\([^)\n]+\))"#, .function), (#"^[ \t]*([-*+]|\d+\.) "#, .number)])
         case "css", "scss", "less":
             return Language(
                 opaque: [cComments + "|" + quoted],
