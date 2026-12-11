@@ -75,6 +75,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for url in urls { DeepLink.open(url) }
     }
 
+    /// ~/.claude/settings.json may have been edited by hand meanwhile.
+    func applicationDidBecomeActive(_ notification: Notification) {
+        ClaudeHookInstaller.refresh()
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -110,7 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         if Workspace.shared.relaunching { Workspace.shared.prepareRelaunch() }
-        Workspace.shared.save()
+        Workspace.shared.saveNow()
         ClaudeHooks.shared.removeSettings()
     }
 

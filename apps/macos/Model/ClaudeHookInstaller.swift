@@ -45,7 +45,18 @@ nonisolated enum ClaudeHookInstaller {
 
     enum State { case notInstalled, installed, outdated }
 
-    static var isInstalled: Bool { state != .notInstalled }
+    @MainActor static var isInstalled: Bool { current != .notInstalled }
+
+    /// `state` as last read: every session start asks, and reading means parsing
+    /// settings.json. Settings refreshes it after a change, and so does Merlix
+    /// becoming active, since the file can be edited by hand.
+    @MainActor private(set) static var current = state
+
+    @MainActor @discardableResult
+    static func refresh() -> State {
+        current = state
+        return current
+    }
 
     /// Outdated when an earlier Merlix installed them: an event it now uses has
     /// no entry, or the script is not the current one. Install brings them up to date.

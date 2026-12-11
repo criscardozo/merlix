@@ -720,10 +720,11 @@ final class Workspace {
         }
         // The PTY echoes initial input before the prompt draws; clearing first
         // leaves Claude Code alone on screen instead of the command twice.
+        let command = session.startCommand
         let surface = TerminalSurfaceView(
             sessionID: session.id,
             workingDirectory: project.path,
-            initialInput: session.startCommand.isEmpty ? nil : "clear && \(session.startCommand)\n",
+            initialInput: command.isEmpty ? nil : "clear && \(command)\n",
             environment: ClaudeHooks.shared.environment(for: session.id))
         session.surfaceView = surface
         let host = PaneHost(surface)
@@ -1136,8 +1137,13 @@ final class Workspace {
         if let last = session.lastTranscriptScan, Date.now.timeIntervalSince(last) < 15 { return }
         session.lastTranscriptScan = .now
         guard let folder = session.pwd ?? project(for: session)?.path else { return }
+        // Already following the newest transcript there: nothing to read.
+        let followed = session.claudeDirectory == folder ? session.claudeSessionID : nil
         Task {
-            let found = await Task.detached { ClaudeTranscripts.conversations(in: folder, limit: 1).first }.value
+            let found = await Task.detached { () -> ClaudeConversation? in
+                if let followed, ClaudeTranscripts.newestID(in: folder) == followed { return nil }
+                return ClaudeTranscripts.conversations(in: folder, limit: 1).first
+            }.value
             // Claude may have exited during the scan, and a copy of the project
             // in the same folder may own the newest conversation.
             guard let found, session.handClaudeRunning, !session.hooksActive,
@@ -1556,7 +1562,19 @@ final class Workspace {
         return sessions.filter { shown.contains($0.projectID) }
     }
 
+    @ObservationIgnored private var savePending = false
+
+    /// Writes at the end of this run-loop turn: one change often saves several
+    /// times on its way (close selects the next session, and both save).
     func save() {
+        guard !savePending else { return }
+        savePending = true
+        DispatchQueue.main.async { self.saveNow() }
+    }
+
+    /// Writes at once. Quitting calls it: a write still waiting for the turn to end would be lost.
+    func saveNow() {
+        savePending = false
         guard !storeUnreadable else { return }
         let snapshot = Snapshot(
             projects: projects,

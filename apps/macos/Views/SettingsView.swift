@@ -888,7 +888,7 @@ private struct AlertSoundPicker: View {
 
 /// Claude Code's global hooks, at the top of General: installed, out of date or not.
 private struct ClaudeHooksSection: View {
-    @State private var hooks = ClaudeHookInstaller.state
+    @State private var hooks = ClaudeHookInstaller.current
     @State private var hookError: String?
 
     var body: some View {
@@ -925,7 +925,7 @@ private struct ClaudeHooksSection: View {
                 .font(.footnote)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            hooks = ClaudeHookInstaller.state
+            hooks = ClaudeHookInstaller.refresh()
         }
     }
 
@@ -936,7 +936,7 @@ private struct ClaudeHooksSection: View {
         } catch {
             hookError = error.localizedDescription
         }
-        hooks = ClaudeHookInstaller.state
+        hooks = ClaudeHookInstaller.refresh()
     }
 }
 

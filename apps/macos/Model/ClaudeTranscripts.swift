@@ -46,13 +46,7 @@ nonisolated enum ClaudeTranscripts {
     }
 
     static func conversations(in folder: String, limit: Int = 20) -> [ClaudeConversation] {
-        let directory = directory(for: folder)
-        let files = (try? FileManager.default.contentsOfDirectory(
-            at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        return files
-            .filter { $0.pathExtension == "jsonl" }
-            .map { ($0, (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) }
-            .sorted { $0.1 > $1.1 }
+        transcripts(in: directory(for: folder))
             .prefix(limit * 2)
             .compactMap { url, modified in
                 guard let title = title(of: url) else { return nil }
@@ -62,6 +56,22 @@ nonisolated enum ClaudeTranscripts {
             }
             .prefix(limit)
             .map { $0 }
+    }
+
+    /// The conversation id of the most recently written transcript in `folder`,
+    /// from the listing alone: cheap enough to ask before reading any of them.
+    static func newestID(in folder: String) -> String? {
+        transcripts(in: directory(for: folder)).first?.url.deletingPathExtension().lastPathComponent
+    }
+
+    /// A directory's transcripts, most recently written first.
+    static func transcripts(in directory: URL) -> [(url: URL, modified: Date)] {
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        return files
+            .filter { $0.pathExtension == "jsonl" }
+            .map { ($0, (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) }
+            .sorted { $0.1 > $1.1 }
     }
 
     /// Claude's own title for the conversation (the last `ai-title` record), else
