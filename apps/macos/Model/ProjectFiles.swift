@@ -335,13 +335,16 @@ final class ProjectFiles {
         guard let root else { return }
         if openFile === file { openFile = nil }
         var list = tabs[root] ?? []
-        if let existing = list.first(where: { $0.url == file.url }) {
+        let shown: EditedFile
+        if let existing = list.first(where: { Self.same($0.url, file.url) }) {
             if existing !== file, file.isDirty { existing.replaceText(file.text) }
+            shown = existing
         } else {
             list.append(file)
+            shown = file
         }
         tabs[root] = list
-        activeTab[root] = file.url
+        activeTab[root] = shown.url
     }
 
     /// Returns false when the file cannot be shown as text.
@@ -402,15 +405,26 @@ final class ProjectFiles {
 
     /// The project's files: git's own list when it is a repository, so
     /// ignored files stay out; otherwise a walk that skips build folders.
-    nonisolated static func tree(at root: String) -> [FileNode] {
+    nonisolated static func tree(at root: String) -> (nodes: [FileNode], truncated: Bool) {
         let paths = gitFiles(at: root) ?? walkedFiles(at: root)
-        return build(paths.prefix(20_000), root: root)
+        return (build(paths.prefix(fileLimit), root: root), paths.count >= fileLimit)
     }
 
+    /// Tracked and untracked files, each once (a conflicted file has an index
+    /// entry per side), without the ones deleted but not yet staged.
     nonisolated private static func gitFiles(at root: String) -> [String]? {
+        // Untracked files mean a walk of the whole folder; not at home or the disk root.
+        let others = ProjectIcons.isHomeOrRoot(URL(filePath: root, directoryHint: .isDirectory)) ? [] : ["--others"]
+        guard let files = git(["ls-files", "--cached"] + others + ["--exclude-standard", "--deduplicate", "-z"], at: root)
+        else { return nil }
+        let deleted = Set(git(["ls-files", "--deleted", "-z"], at: root) ?? [])
+        return deleted.isEmpty ? files : files.filter { !deleted.contains($0) }
+    }
+
+    nonisolated private static func git(_ arguments: [String], at root: String) -> [String]? {
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/git")
-        process.arguments = ["-C", root, "ls-files", "--cached", "--others", "--exclude-standard", "-z"]
+        process.arguments = ["-C", root] + arguments
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
