@@ -368,6 +368,20 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
+        switch event.type {
+        case .rightMouseDown:
+            break
+        case .leftMouseDown:
+            // AppKit asks before any mouse event. A program capturing the mouse
+            // gets the ctrl-click instead; otherwise the menu shows and the core
+            // hears it as a right press, as Ghostty does.
+            guard event.modifierFlags.contains(.control), let surface,
+                  !ghostty_surface_mouse_captured(surface)
+            else { return nil }
+            ghostty_surface_mouse_button(surface, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_RIGHT, Self.mods(event.modifierFlags))
+        default:
+            return nil
+        }
         let menu = NSMenu()
         menu.addItem(withTitle: "Copy", action: #selector(copy(_:)), keyEquivalent: "")
         menu.addItem(withTitle: "Paste", action: #selector(paste(_:)), keyEquivalent: "")
