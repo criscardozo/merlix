@@ -207,9 +207,13 @@ final class PaneHost: NSView {
             split.setExtents(extents)
             return
         }
+        // Taking the survivor out of the window drops its keyboard focus.
+        let responder = window?.firstResponder as? NSView
+        let hadFocus = responder?.isDescendant(of: survivor) == true
         split.removeArrangedSubview(survivor)
         survivor.removeFromSuperview()
         replace(split, in: parent, with: survivor)
+        if hadFocus, let responder { window?.makeFirstResponder(responder) }
     }
 
     /// Shares out the room in every split by how many panes sit side by side
