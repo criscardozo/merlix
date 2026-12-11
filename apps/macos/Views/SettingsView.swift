@@ -381,7 +381,7 @@ private struct TerminalPane: View {
     @State private var themeQuery = ""
     @Environment(\.colorScheme) private var colorScheme
 
-    private let monospaced = TerminalSettings.installedMonospacedFamilies()
+    private let monospaced = TerminalSettings.monospacedFamilies
     private let ghosttyFont = TerminalSettings.ghosttyFontFamily()
     private let ghosttyTheme = TerminalSettings.ghosttyTheme()
     private let configuredFont = TerminalSettings.configuredFont()
@@ -465,8 +465,7 @@ private struct TerminalPane: View {
             }
         }
         .formStyle(.grouped)
-        .onChange(of: fontFamily) { GhosttyRuntime.shared.reloadConfig() }
-        .onChange(of: fontSize) { GhosttyRuntime.shared.reloadConfig() }
+        // Font, size and theme all land here, so each change reloads once.
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
             if TerminalSettings.configLines != appliedLines {
                 appliedLines = TerminalSettings.configLines
@@ -501,7 +500,8 @@ private struct TerminalPane: View {
     private var sameSize: Binding<Bool> {
         Binding(
             get: { fontSize == 0 },
-            set: { fontSize = $0 ? 0 : 15 })
+            // Start from the size the terminal has now rather than a fixed one.
+            set: { fontSize = $0 ? 0 : (configuredFont.size ?? 13).rounded() })
     }
 }
 
@@ -1058,6 +1058,9 @@ enum TerminalSettings {
         }
         return lines.joined(separator: "\n")
     }
+
+    /// Read once: asking every font family is slow, and the pane is rebuilt often.
+    static let monospacedFamilies = installedMonospacedFamilies()
 
     static func installedMonospacedFamilies() -> [String] {
         let manager = NSFontManager.shared
