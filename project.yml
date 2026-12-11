@@ -55,6 +55,9 @@ targets:
           - UTTypeIdentifier: dev.cardozo.merlix.item
             UTTypeDescription: Merlix item
             UTTypeConformsTo: [public.data]
+          - UTTypeIdentifier: dev.cardozo.merlix.tab
+            UTTypeDescription: Merlix tab
+            UTTypeConformsTo: [public.data]
     settings:
       base:
         PRODUCT_NAME: Merlix

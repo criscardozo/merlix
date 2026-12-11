@@ -47,13 +47,13 @@ struct SessionTabs: View {
                         .onTapGesture { workspace.select(session.id) }
                         .onDrag {
                             dragging = session.id
-                            return NSItemProvider.merlixItem()
+                            return .merlix(.merlixTab, payload: session.id.uuidString)
                         }
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { widths[session.id] = $0 }
-                        .onDrop(of: [.merlixItem], delegate: TabDropDelegate(
+                        .onDrop(of: [.merlixTab], delegate: TabDropDelegate(
                             target: session.id, width: widths[session.id] ?? 110, dragging: dragging, mark: $mark,
-                            perform: { before in
-                                if let dragging { workspace.moveTab(dragging, nextTo: session.id, before: before) }
+                            perform: { id, before in
+                                workspace.moveTab(id, nextTo: session.id, before: before)
                                 dragging = nil
                             }))
                 }
@@ -167,12 +167,13 @@ private struct SessionTab: View {
 private struct TabDropDelegate: DropDelegate {
     let target: UUID
     let width: CGFloat
+    /// Only for the mark; the drop reads the dragged tab from the drag.
     let dragging: UUID?
     @Binding var mark: (id: UUID, before: Bool)?
-    let perform: (_ before: Bool) -> Void
+    let perform: @MainActor (UUID, _ before: Bool) -> Void
 
     func validateDrop(info: DropInfo) -> Bool {
-        dragging != nil && dragging != target && info.hasItemsConforming(to: [.merlixItem])
+        dragging != target && info.hasItemsConforming(to: [.merlixTab])
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
@@ -190,7 +191,10 @@ private struct TabDropDelegate: DropDelegate {
         let before = mark?.before ?? (info.location.x < width / 2)
         mark = nil
         guard validateDrop(info: info) else { return false }
-        perform(before)
+        let perform = perform
+        info.merlixPayload(.merlixTab) { payload in
+            if let id = UUID(uuidString: payload) { perform(id, before) }
+        }
         return true
     }
 }

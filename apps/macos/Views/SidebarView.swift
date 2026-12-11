@@ -8,8 +8,7 @@ struct SidebarView: View {
     @State private var renaming: Session?
     @State private var renamingGroup: ProjectGroup?
     @State private var text = ""
-    /// What is being dragged, and where it would land. Drags stay inside the
-    /// sidebar, so the payload is kept here rather than read back from the pasteboard.
+    /// What is being dragged, for the drop marks; the drop itself reads it from the drag.
     @State private var dragging: DragItem?
     @State private var dropMark: DropMark?
     @AppStorage(SidebarMetrics.textSizeKey, store: .merlix) private var textSize = 13.0
@@ -59,10 +58,7 @@ struct SidebarView: View {
                             .overlay(alignment: .top) { mark(.header(group.id), before: true) }
                             .overlay(alignment: .bottom) { mark(.header(group.id), before: false) }
                             .contextMenu { groupMenu(group) }
-                            .onDrag {
-                                dragging = .group(group.id)
-                                return NSItemProvider.merlixItem()
-                            }
+                            .onDrag { drag(.group(group.id)) }
                             .onDrop(of: [.merlixItem], delegate: dropDelegate(.header(group.id), height: metrics.groupHeader))
                         if !group.isCollapsed {
                             ForEach(projects) { projectItem($0) }
@@ -88,6 +84,18 @@ struct SidebarView: View {
             UsageFooter()
         }
         .environment(\.sidebarMetrics, metrics)
+        // A cancelled drag tells no view; the mouse button coming up ends it, so
+        // the marks and the "Projects" label shown for it go away.
+        .task(id: dragging) {
+            guard dragging != nil else { return }
+            while !Task.isCancelled, NSEvent.pressedMouseButtons & 1 != 0 {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            if !Task.isCancelled {
+                dragging = nil
+                dropMark = nil
+            }
+        }
         .alert("Rename Session", isPresented: presence($renaming)) {
             TextField("Name", text: $text)
             Button("Rename") { if let renaming { workspace.rename(renaming, to: text) } }
@@ -124,10 +132,7 @@ struct SidebarView: View {
                 .overlay(alignment: .bottom) { mark(.project(project.id), before: false) }
                 .onTapGesture { workspace.selectFolder(project) }
                 .contextMenu { projectMenu(project) }
-                .onDrag {
-                    dragging = .project(project.id)
-                    return NSItemProvider.merlixItem()
-                }
+                .onDrag { drag(.project(project.id)) }
                 .onDrop(of: [.merlixItem], delegate: dropDelegate(
                     .project(project.id),
                     height: urgent.map(StatusLine.shows) == true ? metrics.projectRowWithStatus : metrics.projectRow))
@@ -148,10 +153,7 @@ struct SidebarView: View {
             .overlay(alignment: .bottom) { mark(.project(project.id), before: false) }
             .onTapGesture { workspace.selectProject(project) }
             .contextMenu { projectMenu(project) }
-            .onDrag {
-                dragging = .project(project.id)
-                return NSItemProvider.merlixItem()
-            }
+            .onDrag { drag(.project(project.id)) }
             .onDrop(of: [.merlixItem], delegate: dropDelegate(
                 .project(project.id),
                 height: sessions.first.map(StatusLine.shows) == true ? metrics.projectRowWithStatus : metrics.projectRow))
@@ -161,10 +163,7 @@ struct SidebarView: View {
                 .onTapGesture { workspace.select(session.id) }
                 .contextMenu { sessionMenu(session) }
                 // Dropped elsewhere, it becomes an item of its own.
-                .onDrag {
-                    dragging = .session(session.id)
-                    return NSItemProvider.merlixItem()
-                }
+                .onDrag { drag(.session(session.id)) }
         }
     }
 
@@ -183,21 +182,28 @@ struct SidebarView: View {
         }
     }
 
+    private func drag(_ item: DragItem) -> NSItemProvider {
+        dragging = item
+        return .merlix(.merlixItem, payload: item.payload)
+    }
+
     private func dropDelegate(_ spot: DropSpot, height: CGFloat) -> SidebarDropDelegate {
         SidebarDropDelegate(
             spot: spot, height: height, dragging: dragging, mark: $dropMark,
-            accepts: { accepts(dragging, at: spot) },
-            perform: { before in
-                drop(before: before, at: spot)
+            accepts: { accepts($0, at: spot) },
+            perform: { item, before in
+                if accepts(item, at: spot) { drop(item, before: before, at: spot) }
                 dragging = nil
             })
     }
 
-    private func accepts(_ item: DragItem?, at spot: DropSpot) -> Bool {
+    private func accepts(_ item: DragItem, at spot: DropSpot) -> Bool {
         switch (item, spot) {
+        // Onto itself it would only move to the end of its group.
+        case (.project(let id), .project(let target)): id != target
         case (.project, _), (.session, _): true
         // Groups reorder among groups; "Projects" always stays first.
-        case (.group, .header(let id)): id != nil
+        case (.group(let id), .header(let target)): target != nil && target != id
         default: false
         }
     }
@@ -205,8 +211,8 @@ struct SidebarView: View {
     /// Projects dropped on a row land above or below it and join its group;
     /// dropped on a group label they go first in that group. Groups dropped
     /// on another group's label land above or below it.
-    private func drop(before: Bool, at spot: DropSpot) {
-        switch (dragging, spot) {
+    private func drop(_ item: DragItem, before: Bool, at spot: DropSpot) {
+        switch (item, spot) {
         case (.project(let id), .project(let target)):
             guard let targetProject = workspace.projects.first(where: { $0.id == target }) else { return }
             let siblings = workspace.projects.filter { $0.groupID == targetProject.groupID && $0.id != id }
@@ -346,6 +352,25 @@ private enum DragItem: Equatable {
 
 extension DragItem {
     var isGroup: Bool { if case .group = self { true } else { false } }
+
+    var payload: String {
+        switch self {
+        case .project(let id): "project:\(id.uuidString)"
+        case .session(let id): "session:\(id.uuidString)"
+        case .group(let id): "group:\(id.uuidString)"
+        }
+    }
+
+    init?(payload: String) {
+        let parts = payload.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let id = UUID(uuidString: parts[1]) else { return nil }
+        switch parts[0] {
+        case "project": self = .project(id)
+        case "session": self = .session(id)
+        case "group": self = .group(id)
+        default: return nil
+        }
+    }
 }
 
 private enum DropSpot: Equatable {
@@ -355,20 +380,34 @@ private enum DropSpot: Equatable {
 }
 
 extension UTType {
-    /// A sidebar row or tab being dragged. Only Merlix's own views accept it,
-    /// so dropping one on a terminal pastes nothing.
+    /// A sidebar row being dragged. Only Merlix's own views accept it, so
+    /// dropping one on a terminal pastes nothing.
     static let merlixItem = UTType(exportedAs: "dev.cardozo.merlix.item")
+    /// A tab being dragged; a type of its own, so the sidebar never takes one.
+    static let merlixTab = UTType(exportedAs: "dev.cardozo.merlix.tab")
 }
 
 extension NSItemProvider {
-    /// The views keep what is dragged in their state; the provider only marks the drag as Merlix's.
-    static func merlixItem() -> NSItemProvider {
+    /// What is dragged travels with the drag, so a drop never acts on what a
+    /// view last saw dragged (a cancelled drag tells it nothing).
+    static func merlix(_ type: UTType, payload: String) -> NSItemProvider {
         let provider = NSItemProvider()
-        provider.registerDataRepresentation(forTypeIdentifier: UTType.merlixItem.identifier, visibility: .ownProcess) { done in
-            done(Data(), nil)
+        provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .ownProcess) { done in
+            done(Data(payload.utf8), nil)
             return nil
         }
         return provider
+    }
+}
+
+extension DropInfo {
+    /// Reads back what `NSItemProvider.merlix` carries, on the main actor.
+    func merlixPayload(_ type: UTType, _ receive: @escaping @MainActor @Sendable (String) -> Void) {
+        guard let provider = itemProviders(for: [type]).first else { return }
+        _ = provider.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, _ in
+            guard let data, let text = String(data: data, encoding: .utf8) else { return }
+            Task { @MainActor in receive(text) }
+        }
     }
 }
 
@@ -382,11 +421,11 @@ private struct SidebarDropDelegate: DropDelegate {
     let height: CGFloat
     let dragging: DragItem?
     @Binding var mark: DropMark?
-    let accepts: () -> Bool
-    let perform: (_ before: Bool) -> Void
+    let accepts: (DragItem) -> Bool
+    let perform: @MainActor (DragItem, _ before: Bool) -> Void
 
     func validateDrop(info: DropInfo) -> Bool {
-        dragging != nil && info.hasItemsConforming(to: [.merlixItem]) && accepts()
+        info.hasItemsConforming(to: [.merlixItem]) && (dragging.map(accepts) ?? true)
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
@@ -405,7 +444,10 @@ private struct SidebarDropDelegate: DropDelegate {
         let before = mark?.before ?? (info.location.y < height / 2)
         mark = nil
         guard validateDrop(info: info) else { return false }
-        perform(before)
+        let perform = perform
+        info.merlixPayload(.merlixItem) { payload in
+            if let item = DragItem(payload: payload) { perform(item, before) }
+        }
         return true
     }
 }
