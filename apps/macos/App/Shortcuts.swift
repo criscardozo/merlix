@@ -8,7 +8,7 @@ enum MenuAction: String, CaseIterable, Identifiable {
     case goToSession, commandPalette
     case splitRight, splitDown, splitBestFit, equalizeSplits, zoomPane
     case insertPath, captureScreen
-    case markUnread, mute, copyLink, restartSession, restartAll, restartWhenIdle
+    case renameSession, projectSettings, markUnread, mute, copyLink, restartSession, restartAll, restartWhenIdle
     case previousSession, nextSession, nextNeedingAttention, back, forward
 
     var id: String { rawValue }
@@ -35,6 +35,8 @@ enum MenuAction: String, CaseIterable, Identifiable {
         case .zoomPane: "Zoom or Unzoom Pane"
         case .insertPath: "Insert Path…"
         case .captureScreen: "Capture Screen…"
+        case .renameSession: "Rename Session…"
+        case .projectSettings: "Project Settings…"
         case .markUnread: "Mark as Unread or Read"
         case .mute: "Mute or Unmute Session"
         case .copyLink: "Copy Link to Session"
@@ -86,7 +88,7 @@ enum MenuAction: String, CaseIterable, Identifiable {
         case .nextNeedingAttention: KeyCombo(key: "a", modifiers: [.command, .shift])
         case .back: KeyCombo(key: "[", modifiers: [.command, .option])
         case .forward: KeyCombo(key: "]", modifiers: [.command, .option])
-        case .captureScreen, .mute, .copyLink, .restartSession, .restartAll, .restartWhenIdle: nil
+        case .captureScreen, .renameSession, .projectSettings, .mute, .copyLink, .restartSession, .restartAll, .restartWhenIdle: nil
         }
     }
 }

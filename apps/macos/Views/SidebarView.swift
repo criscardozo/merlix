@@ -5,9 +5,6 @@ import UniformTypeIdentifiers
 /// first session is the row itself; any further sessions sit indented below it.
 struct SidebarView: View {
     @Environment(Workspace.self) private var workspace
-    @State private var renaming: Session?
-    @State private var renamingGroup: ProjectGroup?
-    @State private var text = ""
     /// What is being dragged, for the drop marks; the drop itself reads it from the drag.
     @State private var dragging: DragItem?
     @State private var dropMark: DropMark?
@@ -96,16 +93,6 @@ struct SidebarView: View {
                 dropMark = nil
             }
         }
-        .alert("Rename Session", isPresented: presence($renaming)) {
-            TextField("Name", text: $text)
-            Button("Rename") { if let renaming { workspace.rename(renaming, to: text) } }
-            Button("Cancel", role: .cancel) {}
-        }
-        .alert("Rename Group", isPresented: presence($renamingGroup)) {
-            TextField("Name", text: $text)
-            Button("Rename") { if let renamingGroup { workspace.renameGroup(renamingGroup, to: text) } }
-            Button("Cancel", role: .cancel) {}
-        }
     }
 
     @ViewBuilder
@@ -126,12 +113,12 @@ struct SidebarView: View {
             let selected = workspace.selectedSession.flatMap { workspace.project(for: $0) }?.path == project.path
             ProjectRow(project: project, session: urgent, selected: selected,
                        running: workspace.folderSessions(project.path).contains(where: \.isRunning)) {
-                projectMenu(project)
+                projectMenu(project, session: urgent)
             }
                 .overlay(alignment: .top) { mark(.project(project.id), before: true) }
                 .overlay(alignment: .bottom) { mark(.project(project.id), before: false) }
                 .onTapGesture { workspace.selectFolder(project) }
-                .contextMenu { projectMenu(project) }
+                .contextMenu { projectMenu(project, session: urgent) }
                 .onDrag { drag(.project(project.id)) }
                 .onDrop(of: [.merlixItem], delegate: dropDelegate(
                     .project(project.id),
@@ -147,12 +134,12 @@ struct SidebarView: View {
             session: sessions.first,
             selected: sessions.first.map { $0.id == workspace.selectedSessionID } ?? false
         ) {
-            projectMenu(project)
+            projectMenu(project, session: sessions.first)
         }
             .overlay(alignment: .top) { mark(.project(project.id), before: true) }
             .overlay(alignment: .bottom) { mark(.project(project.id), before: false) }
             .onTapGesture { workspace.selectProject(project) }
-            .contextMenu { projectMenu(project) }
+            .contextMenu { projectMenu(project, session: sessions.first) }
             .onDrag { drag(.project(project.id)) }
             .onDrop(of: [.merlixItem], delegate: dropDelegate(
                 .project(project.id),
@@ -250,19 +237,9 @@ struct SidebarView: View {
         }
     }
 
-    private func presence<T>(_ value: Binding<T?>) -> Binding<Bool> {
-        Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
-    }
-
     @ViewBuilder
     private func sessionMenu(_ session: Session) -> some View {
-        Button("Rename…") {
-            text = session.name.isEmpty ? session.displayName : session.name
-            renaming = session
-        }
-        Button(session.unread ? "Mark as Read" : "Mark as Unread") { workspace.toggleUnread(session) }
-        Button(session.muted ? "Unmute" : "Mute") { workspace.toggleMuted(session) }
-        Button("Copy Link") { DeepLink.copy(session) }
+        SessionMenuItems(session: session)
         Button("Restart Session") { workspace.requestRestart(session) }
         Divider()
         Button("Close Session", role: .destructive) {
@@ -270,8 +247,9 @@ struct SidebarView: View {
         }
     }
 
+    /// `session` is the one the row shows: the first, or in Sidebar and Tabs the most urgent.
     @ViewBuilder
-    private func projectMenu(_ project: Project) -> some View {
+    private func projectMenu(_ project: Project, session: Session?) -> some View {
         Button("Project Settings…") { workspace.editProject(project) }
         Divider()
         Button("New Session") { workspace.addSessionItem(beside: project) }
@@ -295,14 +273,9 @@ struct SidebarView: View {
         Toggle("Show in Menu Bar", isOn: Binding(
             get: { project.showsInMenuBar == true },
             set: { workspace.setShowsInMenuBar(project, $0) }))
-        if let session = workspace.sessions(in: project).first {
-            Button("Rename Session…") {
-                text = session.name.isEmpty ? session.displayName : session.name
-                renaming = session
-            }
-            Button(session.unread ? "Mark as Read" : "Mark as Unread") { workspace.toggleUnread(session) }
-            Button(session.muted ? "Unmute" : "Mute") { workspace.toggleMuted(session) }
-            Button("Copy Link") { DeepLink.copy(session) }
+        if let session {
+            Divider()
+            SessionMenuItems(session: session)
         }
         Divider()
         Button("Remove Project", role: .destructive) { workspace.requestRemoveProject(project) }
@@ -333,13 +306,23 @@ struct SidebarView: View {
         Button(group.isCollapsed ? "Expand Group" : "Collapse Group") {
             withAnimation(.smooth(duration: 0.2)) { workspace.toggleCollapsed(group) }
         }
-        Button("Rename Group…") {
-            text = group.name
-            renamingGroup = group
-        }
+        Button("Rename Group…") { workspace.promptRename(group) }
         Button("New Group…") { workspace.promptForNewGroup() }
         Divider()
         Button("Delete Group", role: .destructive) { workspace.deleteGroup(group) }
+    }
+}
+
+/// A session's own commands, in its sidebar row's, folder row's and tab's menus.
+struct SessionMenuItems: View {
+    @Environment(Workspace.self) private var workspace
+    let session: Session
+
+    var body: some View {
+        Button("Rename Session…") { workspace.promptRename(session) }
+        Button(session.unread ? "Mark as Read" : "Mark as Unread") { workspace.toggleUnread(session) }
+        Button(session.muted ? "Unmute" : "Mute") { workspace.toggleMuted(session) }
+        Button("Copy Link") { DeepLink.copy(session) }
     }
 }
 

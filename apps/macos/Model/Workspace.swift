@@ -112,6 +112,8 @@ final class Workspace {
 
     /// Asks the window for a new group's name; moves `project` into it when set.
     var newGroupPrompt: NewGroupPrompt?
+    /// Asks the window for a new name for a session or group.
+    var namePrompt: NamePrompt?
     /// Bumped to ask the window to open Settings, which only SwiftUI can do.
     var settingsRequest = 0
 
@@ -558,19 +560,22 @@ final class Workspace {
         save()
     }
 
-    /// Ghostty's prompt_surface_title and prompt_tab_title, which work in every layout.
+    /// The window's naming sheet, for every layout: from the menus, the palette and
+    /// Ghostty's prompt_surface_title and prompt_tab_title.
     func promptRename(_ session: Session) {
         guard sessions.contains(where: { $0.id == session.id }) else { return }
-        let alert = NSAlert()
-        alert.messageText = "Rename Session"
-        let field = NSTextField(string: session.name.isEmpty ? session.displayName : session.name)
-        field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
-        alert.accessoryView = field
-        alert.window.initialFirstResponder = field
-        alert.addButton(withTitle: "Rename")
-        alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        rename(session, to: field.stringValue)
+        namePrompt = NamePrompt(
+            title: "Rename Session", initial: session.name.isEmpty ? session.displayName : session.name,
+            allowsEmpty: true, note: "Leave it empty to name the session after its terminal’s title."
+        ) { [weak self, weak session] name in
+            if let session { self?.rename(session, to: name) }
+        }
+    }
+
+    func promptRename(_ group: ProjectGroup) {
+        namePrompt = NamePrompt(title: "Rename Group", initial: group.name) { [weak self] name in
+            self?.renameGroup(group, to: name)
+        }
     }
 
     func close(_ session: Session, undoable: Bool = true) {
@@ -1558,6 +1563,16 @@ final class Workspace {
 struct NewGroupPrompt: Identifiable {
     let id = UUID()
     let projectID: UUID?
+}
+
+struct NamePrompt: Identifiable {
+    let id = UUID()
+    let title: String
+    var initial = ""
+    /// A session's empty name means "follow the terminal's title"; a group needs one.
+    var allowsEmpty = false
+    var note: String?
+    let apply: (String) -> Void
 }
 
 extension UserDefaults {

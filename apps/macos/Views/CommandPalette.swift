@@ -184,6 +184,10 @@ struct CommandPalette: View {
                 Item(id: "equalize", title: "Equalize Splits", detail: shortcuts.label(.equalizeSplits)) { selected.paneHost?.equalize() },
                 Item(id: "zoom", title: selected.zoomed ? "Unzoom Pane" : "Zoom Pane", detail: shortcuts.label(.zoomPane)) { workspace.toggleZoomSelected() },
                 Item(id: "close", title: "Close Session or Pane", detail: shortcuts.label(.close)) { workspace.closeSelectedSession() },
+                Item(id: "rename", title: "Rename Session…", detail: shortcuts.label(.renameSession)) { workspace.promptRename(selected) },
+                Item(id: "project-settings", title: "Project Settings…", detail: shortcuts.label(.projectSettings)) {
+                    if let project = workspace.project(for: selected) { workspace.editProject(project) }
+                },
                 Item(id: "unread", title: selected.unread ? "Mark as Read" : "Mark as Unread", detail: shortcuts.label(.markUnread)) {
                     workspace.toggleUnread(selected)
                 },

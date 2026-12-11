@@ -89,6 +89,11 @@ struct RootView: View {
         .sheet(item: $workspace.newGroupPrompt) { prompt in
             NewGroupSheet { name in createGroup(named: name, moving: prompt.projectID) }
         }
+        .sheet(item: $workspace.namePrompt) { prompt in
+            NameSheet(
+                title: prompt.title, confirm: "Rename", initial: prompt.initial, allowsEmpty: prompt.allowsEmpty,
+                note: prompt.note, create: prompt.apply)
+        }
     }
 
     private func createGroup(named name: String, moving projectID: UUID?) {

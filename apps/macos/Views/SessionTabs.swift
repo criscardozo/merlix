@@ -45,6 +45,7 @@ struct SessionTabs: View {
                         .overlay(alignment: .leading) { line(session.id, before: true) }
                         .overlay(alignment: .trailing) { line(session.id, before: false) }
                         .onTapGesture { workspace.select(session.id) }
+                        .contextMenu { menu(session) }
                         .onDrag {
                             dragging = session.id
                             return .merlix(.merlixTab, payload: session.id.uuidString)
@@ -67,6 +68,18 @@ struct SessionTabs: View {
         }
         .scrollIndicators(.never)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { stripWidth = $0 }
+    }
+
+    @ViewBuilder
+    private func menu(_ session: Session) -> some View {
+        if let project = workspace.project(for: session) {
+            Button("Project Settings…") { workspace.editProject(project) }
+            Divider()
+        }
+        SessionMenuItems(session: session)
+        Button("Restart Session") { workspace.requestRestart(session) }
+        Divider()
+        Button("Close Session", role: .destructive) { workspace.requestClose(session) }
     }
 
     @ViewBuilder

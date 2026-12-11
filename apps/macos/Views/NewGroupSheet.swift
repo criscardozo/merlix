@@ -5,6 +5,9 @@ struct NameSheet: View {
     let title: String
     var placeholder = "Name"
     var confirm = "Create"
+    var initial = ""
+    var allowsEmpty = false
+    var note: String?
     let create: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -18,26 +21,35 @@ struct NameSheet: View {
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .onSubmit(submit)
+            if let note {
+                Text(note)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button(confirm, action: submit)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(trimmed.isEmpty)
+                    .disabled(trimmed.isEmpty && !allowsEmpty)
             }
         }
         .padding(20)
         .frame(width: 340)
         .defaultFocus($focused, true)
         // The sheet is not key yet when it appears; focus once it is.
-        .onAppear { DispatchQueue.main.async { focused = true } }
+        .onAppear {
+            name = initial
+            DispatchQueue.main.async { focused = true }
+        }
     }
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
 
     private func submit() {
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty || allowsEmpty else { return }
         create(trimmed)
         dismiss()
     }

@@ -207,6 +207,15 @@ struct MerlixCommands: Commands {
             }
                 .keyboardShortcut(key(.captureScreen))
             Divider()
+            Button("Rename Session…") {
+                if let session = Workspace.shared.selectedSession { Workspace.shared.promptRename(session) } else { NSSound.beep() }
+            }
+                .keyboardShortcut(key(.renameSession))
+            Button("Project Settings…") {
+                let workspace = Workspace.shared
+                if let project = workspace.selectedSession.flatMap(workspace.project(for:)) { workspace.editProject(project) } else { NSSound.beep() }
+            }
+                .keyboardShortcut(key(.projectSettings))
             Button(Workspace.shared.selectedSession?.unread == true ? "Mark as Read" : "Mark as Unread") {
                 if let session = Workspace.shared.selectedSession { Workspace.shared.toggleUnread(session) } else { NSSound.beep() }
             }
