@@ -585,6 +585,24 @@ final class Workspace {
     }
 
     func closeSelectedSession() {
+        // A file tab covers the terminal; ⌘W closes what is on show.
+        let files = ProjectFiles.shared
+        if let root = selectedSession.flatMap({ project(for: $0) })?.path, let file = files.activeFile(in: root) {
+            if file.isDirty {
+                let alert = NSAlert()
+                alert.messageText = "Save changes to “\(file.url.lastPathComponent)”?"
+                alert.addButton(withTitle: "Save")
+                alert.addButton(withTitle: "Cancel")
+                alert.addButton(withTitle: "Don't Save")
+                switch alert.runModal() {
+                case .alertFirstButtonReturn: guard file.saveOrAlert() else { return }
+                case .alertSecondButtonReturn: return
+                default: break
+                }
+            }
+            files.closeTab(file, in: root)
+            return
+        }
         if let session = selectedSession {
             guard let surface = session.activeSurface else { return close(session) }
             requestClose(surface, in: session, processAlive: surface.needsConfirmClose)
