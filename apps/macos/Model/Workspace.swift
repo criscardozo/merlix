@@ -1356,8 +1356,19 @@ final class Workspace {
             .appending(path: "workspace.json")
     }
 
+    /// workspace.json exists but could not be read: saving would replace it with an empty workspace.
+    @ObservationIgnored private var storeUnreadable = false
+
     func restore() {
-        guard let data = try? Data(contentsOf: Self.storeURL) else { return }
+        let data: Data
+        do {
+            data = try Data(contentsOf: Self.storeURL)
+        } catch CocoaError.fileReadNoSuchFile {
+            return
+        } catch {
+            stopSaving(error)
+            return
+        }
         let snapshot: Snapshot
         do {
             snapshot = try JSONDecoder().decode(Snapshot.self, from: data)
@@ -1366,12 +1377,22 @@ final class Workspace {
             let stamp = Date.now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false))
                 .replacingOccurrences(of: ":", with: "")
             let aside = Self.storeURL.deletingLastPathComponent().appending(path: "workspace.unreadable-\(stamp).json")
-            try? FileManager.default.moveItem(at: Self.storeURL, to: aside)
-            logger.error("workspace.json could not be read, moved to \(aside.path, privacy: .public): \(error, privacy: .public)")
+            do {
+                try FileManager.default.moveItem(at: Self.storeURL, to: aside)
+                logger.error("workspace.json could not be read, moved to \(aside.path, privacy: .public): \(error, privacy: .public)")
+            } catch {
+                stopSaving(error)
+            }
             return
         }
-        projects = snapshot.projects
         groups = snapshot.groups ?? []
+        // A project in a group that is gone would be in no section of the sidebar, and so invisible.
+        let groupIDs = Set(groups.map(\.id))
+        projects = snapshot.projects.map { project in
+            var project = project
+            if let id = project.groupID, !groupIDs.contains(id) { project.groupID = nil }
+            return project
+        }
         sessions = snapshot.sessions.compactMap { record in
             guard projects.contains(where: { $0.id == record.projectID }) else { return nil }
             return Self.session(from: record)
@@ -1383,6 +1404,19 @@ final class Workspace {
             start(session)
         }
         select(snapshot.selectedSessionID ?? orderedSessions.first?.id)
+    }
+
+    /// Keeps an unreadable workspace.json from being replaced by an empty workspace, and says so.
+    private func stopSaving(_ error: Error) {
+        storeUnreadable = true
+        let path = Self.storeURL.path(percentEncoded: false)
+        logger.error("\(path, privacy: .public) could not be read, saving is off: \(error, privacy: .public)")
+        DispatchQueue.main.async {
+            let alert = NSAlert()
+            alert.messageText = "Merlix couldn't read its workspace"
+            alert.informativeText = "\(error.localizedDescription)\n\nNothing will be saved over \(path) until Merlix is restarted and can read it."
+            alert.runModal()
+        }
     }
 
     private static func session(from record: Snapshot.SessionRecord) -> Session {
@@ -1430,6 +1464,7 @@ final class Workspace {
     }
 
     func save() {
+        guard !storeUnreadable else { return }
         let snapshot = Snapshot(
             projects: projects,
             groups: groups,
