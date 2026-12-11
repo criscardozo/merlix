@@ -46,8 +46,11 @@ struct KeyCombo: Codable, Hashable {
 
     /// Without ⌘, ⌃ or ⌥ a key would type into the terminal instead (function keys aside).
     var hasCommandModifier: Bool {
-        !flags.isDisjoint(with: [.command, .control, .option]) || key.hasPrefix("f") && key.count > 1
+        !flags.isDisjoint(with: [.command, .control, .option]) || isFunctionKey
     }
+
+    /// F1–F20; "forwardDelete" starts with an f too.
+    private var isFunctionKey: Bool { key.hasPrefix("f") && Int(key.dropFirst()) != nil }
 
     /// The same keys, whichever physical key recorded them.
     func matches(_ other: KeyCombo) -> Bool {
@@ -79,7 +82,6 @@ struct KeyCombo: Codable, Hashable {
         case "end": "↘"
         case "pageUp": "⇞"
         case "pageDown": "⇟"
-        case let function where function.hasPrefix("f") && function.count > 1: function.uppercased()
         default: key.uppercased()
         }
     }
