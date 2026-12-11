@@ -51,7 +51,7 @@ It is named after Merlí, a black cat.
 - **In the menu bar.** A cat in the menu bar lists the sessions of the projects you choose
   (Show in Menu Bar, in a project's menu or settings), with their state, and shows how many
   of them need you; choosing one takes you there. A global shortcut, recorded in
-  Settings › General, shows or hides Merlix from any app. The cat can be turned off.
+  Settings › Shortcuts, shows or hides Merlix from any app. The cat can be turned off.
 - **Links.** `merlix://session/<id>` opens a session and `merlix://project/<id>` a
   project's first session, from any app or script. A running session opens at once; one
   that is not running asks before starting, and a link never creates a session. Copy Link
@@ -72,7 +72,7 @@ It is named after Merlí, a black cat.
   strips at the top work like a title bar: drag the window by them, and double-click to
   zoom or minimise as set in Desktop & Dock. Swipe
   sideways with two fingers over the sidebar or the bar above the terminal to hide or show
-  the sidebar. Its text size is adjustable (Settings › General). Each row and the card
+  the sidebar. Its text size is adjustable (Settings › Interface). Each row and the card
   header show what the session runs: an asterisk for Claude Code, a prompt for a shell.
 - **Screen capture.** The camera button above the terminal captures a region, or a window
   after pressing Space, and pastes it into the session, where Claude attaches the image.
@@ -80,7 +80,7 @@ It is named after Merlí, a black cat.
 - **Panes.** Split right (⌘D), down (⇧⌘D) or across the longer side (⌥⇧⌘D), zoom one
   pane to fill the card (⇧⌘↩, or pinch out on it), or use the faint buttons in the card header. Panes balance
   themselves as they open and close, but dividers you drag stay put. The active pane has a
-  thin accent edge and the others dim (Settings › General). Splits, their sizes and each
+  thin accent edge and the others dim (Settings › Interface). Splits, their sizes and each
   pane's folder come back when you reopen Merlix or restart a session.
 - **Themes at a glance.** Settings › Terminal shows every Ghostty theme as a small card
   (background, text, cursor and colours), in a light and a dark row with a search field,
@@ -98,7 +98,7 @@ It is named after Merlí, a black cat.
 - **Previews.** HTML, SVG, images and PDFs open rendered in a tab beside the terminal and
   reload when they change on disk; HTML and SVG show their source with one click. ⌘-click
   a `localhost` address (a dev server) to preview it there too, or turn that off in
-  Settings › General. A file preview reads only its own folder and never touches the network;
+  Settings › Terminal. A file preview reads only its own folder and never touches the network;
   a localhost preview talks only to its own server. Links you click open in your browser.
 - **Plan usage.** Your Claude 5-hour and weekly usage, as a popup at the bottom of the
   sidebar or pinned to its top (click to pin), when a status-line usage cache exists at
@@ -106,7 +106,7 @@ It is named after Merlí, a black cat.
 
 By default nothing in `~/.claude/settings.json` is changed: Merlix starts each Claude
 session with `claude --settings <file>`, and the hooks in that file only exist inside
-Merlix. To also follow a `claude` you type by hand in a shell, Settings › Permissions can
+Merlix. To also follow a `claude` you type by hand in a shell, Settings › General can
 install global hooks into `~/.claude/settings.json` (after keeping a dated backup next to
 it). They run `~/.merlix/claude-hook.sh`, which does nothing outside Merlix terminals, and
 Remove takes out only Merlix's entries. Global hooks installed before subagents were
@@ -148,9 +148,11 @@ it until the submodule changes.
 
 ## Customising
 
-- **Settings (⌘,):** layout, sidebar text size, panes (balancing, outline, dimming), trackpad gestures, the menu bar cat, a global show/hide shortcut, terminal font, size and light and dark themes, alerts per state
-  (indicator, notification, Dock badge, sound, in-app banners, motion), menu shortcuts, permissions and
-  Claude Code hooks.
+- **Settings (⌘,):** General (Claude Code hooks, starting sessions, the menu bar cat,
+  screen capture), Interface (layout, sidebar text size, panes, trackpad gestures), Terminal
+  (font, size, light and dark themes, localhost previews, ghostty.conf), Alerts (per state:
+  indicator, notification, Dock badge, sound; in-app banners, motion), Shortcuts (the global
+  show/hide shortcut and every menu command) and Permissions (notifications, Screen Recording).
 - **Start at launch:** sessions start the first time you open them. Settings › General can
   start them all when Merlix opens, or a single project can from its menu in the sidebar.
 - **`~/Library/Application Support/Merlix/ghostty.conf`:** any Ghostty setting, applied to

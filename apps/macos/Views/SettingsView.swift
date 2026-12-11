@@ -10,7 +10,7 @@ struct SettingsView: View {
         NavigationSplitView {
             List(SettingsSection.allCases, selection: $selection) { section in
                 Label {
-                    Text(section.sidebarTitle)
+                    Text(section.title)
                 } icon: {
                     SettingsIcon(symbol: section.symbol, color: section.color)
                 }
@@ -25,7 +25,6 @@ struct SettingsView: View {
                 case .interface: InterfacePane()
                 case .terminal: TerminalPane()
                 case .alerts: AlertsPane()
-                case .capture: CapturePane()
                 case .shortcuts: ShortcutsPane()
                 case .permissions: PermissionsPane()
                 }
@@ -37,7 +36,7 @@ struct SettingsView: View {
 }
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case general, interface, terminal, alerts, capture, shortcuts, permissions
+    case general, interface, terminal, alerts, shortcuts, permissions
     var id: Self { self }
 
     var title: String {
@@ -46,14 +45,10 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .interface: "Interface"
         case .terminal: "Terminal"
         case .alerts: "Alerts"
-        case .capture: "Capture and Previews"
         case .shortcuts: "Shortcuts"
         case .permissions: "Permissions"
         }
     }
-
-    /// Short enough for the sidebar column.
-    var sidebarTitle: String { self == .capture ? "Capture" : title }
 
     var symbol: String {
         switch self {
@@ -61,7 +56,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .interface: "rectangle.split.3x1.fill"
         case .terminal: "terminal.fill"
         case .alerts: "bell.badge.fill"
-        case .capture: "camera.fill"
         case .shortcuts: "command"
         case .permissions: "lock.shield.fill"
         }
@@ -73,7 +67,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .interface: .blue
         case .terminal: Color(white: 0.2)
         case .alerts: .red
-        case .capture: .teal
         case .shortcuts: .indigo
         case .permissions: .green
         }
@@ -98,6 +91,7 @@ private struct SettingsIcon: View {
 /// keybindings still come first while a terminal has focus.
 private struct ShortcutsPane: View {
     @AppStorage(Shortcuts.key, store: .merlix) private var stored = ""
+    @AppStorage(GlobalHotKey.key, store: .merlix) private var globalHotKey = ""
     @State private var query = ""
 
     var body: some View {
@@ -106,7 +100,22 @@ private struct ShortcutsPane: View {
         let fixed = FixedShortcut.all.filter { matches($0.title) }
         Form {
             Section {
-                ThemeSearchField(text: $query, prompt: "Filter by name")
+                LabeledContent("Show or hide Merlix") {
+                    ShortcutRecorder(combo: KeyCombo.decode(globalHotKey)) { combo in
+                        globalHotKey = combo?.encoded ?? ""
+                    }
+                }
+                if let failure = GlobalHotKey.shared.failure {
+                    Label(failure, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .font(.callout)
+                }
+            } header: {
+                Text("Global")
+            } footer: {
+                Text("Works from any app: it brings Merlix forward, or hides it when it is already in front.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
             }
             Section {
                 ForEach(actions) { action in
@@ -140,6 +149,7 @@ private struct ShortcutsPane: View {
             }
         }
         .formStyle(.grouped)
+        .searchable(text: $query, placement: .toolbar, prompt: "Filter commands")
         .onChange(of: stored) { Shortcuts.refreshMenus() }
     }
 
@@ -316,14 +326,16 @@ private struct InterfacePane: View {
     }
 }
 
-/// Sessions starting, the menu bar cat and the global shortcut.
+/// Claude Code's hooks, sessions starting, the menu bar cat and screen capture.
 private struct GeneralPane: View {
     @AppStorage(Workspace.startAllAtLaunchKey, store: .merlix) private var startAllAtLaunch = false
     @AppStorage(MenuBarIcon.enabledKey, store: .merlix) private var menuBarIcon = true
-    @AppStorage(GlobalHotKey.key, store: .merlix) private var globalHotKey = ""
+    @AppStorage(ScreenCapture.hidesMerlixKey, store: .merlix) private var captureHidesMerlix = true
 
     var body: some View {
         Form {
+            ClaudeHooksSection()
+
             Section {
                 Toggle("Start every session when Merlix opens", isOn: $startAllAtLaunch)
             } header: {
@@ -340,47 +352,6 @@ private struct GeneralPane: View {
                 Text("Menu bar")
             } footer: {
                 Text("The cat lists the sessions of the projects set to Show in Menu Bar (in a project’s menu or its settings), and shows how many of them need you.")
-                    .foregroundStyle(.secondary)
-                    .font(.footnote)
-            }
-
-            Section {
-                LabeledContent("Show or hide Merlix") {
-                    ShortcutRecorder(combo: KeyCombo.decode(globalHotKey)) { combo in
-                        globalHotKey = combo?.encoded ?? ""
-                    }
-                }
-                if let failure = GlobalHotKey.shared.failure {
-                    Label(failure, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                        .font(.callout)
-                }
-            } header: {
-                Text("Global shortcut")
-            } footer: {
-                Text("Works from any app: it brings Merlix forward, or hides it when it is already in front.")
-                    .foregroundStyle(.secondary)
-                    .font(.footnote)
-            }
-
-        }
-        .formStyle(.grouped)
-    }
-}
-
-/// The camera button and preview tabs.
-private struct CapturePane: View {
-    @AppStorage(ScreenCapture.hidesMerlixKey, store: .merlix) private var captureHidesMerlix = true
-    @AppStorage(PreviewPolicy.localhostKey, store: .merlix) private var previewLocalhost = true
-
-    var body: some View {
-        Form {
-            Section {
-                Toggle("Open localhost links in a preview tab", isOn: $previewLocalhost)
-            } header: {
-                Text("Previews")
-            } footer: {
-                Text("⌘-click on an address on this Mac (localhost, 127.0.0.1 or [::1]) in a terminal opens it beside the terminal instead of in the browser. HTML, SVG, images and PDFs always open rendered, with their source a click away for HTML and SVG. Previews only go to their own page or project folder; other links open in the browser.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }
@@ -404,6 +375,7 @@ private struct CapturePane: View {
 private struct TerminalPane: View {
     @AppStorage(TerminalSettings.fontFamilyKey, store: .merlix) private var fontFamily = ""
     @AppStorage(TerminalSettings.fontSizeKey, store: .merlix) private var fontSize = 0.0
+    @AppStorage(PreviewPolicy.localhostKey, store: .merlix) private var previewLocalhost = true
     /// The theme pickers write their own preferences; a change to the lines reloads.
     @State private var appliedLines = TerminalSettings.configLines
     @State private var themeQuery = ""
@@ -469,8 +441,22 @@ private struct TerminalPane: View {
             .task { ThemeLibrary.shared.load() }
 
             Section {
+                Toggle("Open localhost links in a preview tab", isOn: $previewLocalhost)
+            } header: {
+                Text("Previews")
+            } footer: {
+                Text("⌘-click on an address on this Mac (localhost, 127.0.0.1 or [::1]) in a terminal opens it beside the terminal instead of in the browser. HTML, SVG, images and PDFs always open rendered, with their source a click away for HTML and SVG. Previews only go to their own page or project folder; other links open in the browser.")
+                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+            }
+
+            Section {
                 LabeledContent("More terminal settings") {
-                    Button("Open ghostty.conf") { GhosttyRuntime.shared.openOverrides() }
+                    HStack {
+                        Button("Open ghostty.conf") { GhosttyRuntime.shared.openOverrides() }
+                        Button("Reload") { GhosttyRuntime.shared.reloadConfig() }
+                            .help("Read ghostty.conf and your Ghostty config again (⇧⌘, in a terminal)")
+                    }
                 }
             } footer: {
                 Text("Spacing and everything else Ghostty supports go in Merlix’s ghostty.conf. Font, size and colours set here take precedence over it.")
@@ -900,48 +886,67 @@ private struct AlertSoundPicker: View {
     }
 }
 
+/// Claude Code's global hooks, at the top of General: installed, out of date or not.
+private struct ClaudeHooksSection: View {
+    @State private var hooks = ClaudeHookInstaller.state
+    @State private var hookError: String?
+
+    var body: some View {
+        Section {
+            LabeledContent {
+                HStack(spacing: 10) {
+                    switch hooks {
+                    case .installed:
+                        Label("Installed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        Button("Remove") { change(ClaudeHookInstaller.uninstall) }
+                    case .outdated:
+                        Label("Out of date", systemImage: "exclamationmark.circle.fill").foregroundStyle(.orange)
+                            .help("Installed by an earlier Merlix, so some events (such as subagents) do not reach it")
+                        Button("Update") { change(ClaudeHookInstaller.install) }
+                        Button("Remove") { change(ClaudeHookInstaller.uninstall) }
+                    case .notInstalled:
+                        Label("Not installed", systemImage: "circle.dashed").foregroundStyle(.secondary)
+                        Button("Install") { change(ClaudeHookInstaller.install) }
+                    }
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Hooks")
+                    Text("Lets any claude in a Merlix terminal report its status and conversation, including one typed by hand.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("Claude Code")
+        } footer: {
+            Text(hookError ?? "Adds entries to ~/.claude/settings.json, next to your own hooks, after saving a backup beside it. They run ~/.merlix/claude-hook.sh, which does nothing outside Merlix. Remove takes out only Merlix’s entries.")
+                .foregroundStyle(hookError == nil ? .secondary : Color.red)
+                .font(.footnote)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            hooks = ClaudeHookInstaller.state
+        }
+    }
+
+    private func change(_ action: () throws -> Void) {
+        do {
+            try action()
+            hookError = nil
+        } catch {
+            hookError = error.localizedDescription
+        }
+        hooks = ClaudeHookInstaller.state
+    }
+}
+
 /// What Merlix may need from macOS, whether it has it, and a way to ask again.
 private struct PermissionsPane: View {
     @State private var notifications: UNAuthorizationStatus?
-    @State private var hooks = ClaudeHookInstaller.state
-    @State private var hookError: String?
     @State private var screenRecording = CGPreflightScreenCaptureAccess()
 
     var body: some View {
         Form {
-            Section {
-                LabeledContent {
-                    HStack(spacing: 10) {
-                        switch hooks {
-                        case .installed:
-                            Label("Installed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                            Button("Remove") { change(ClaudeHookInstaller.uninstall) }
-                        case .outdated:
-                            Label("Out of date", systemImage: "exclamationmark.circle.fill").foregroundStyle(.orange)
-                                .help("Installed by an earlier Merlix, so some events (such as subagents) do not reach it")
-                            Button("Update") { change(ClaudeHookInstaller.install) }
-                            Button("Remove") { change(ClaudeHookInstaller.uninstall) }
-                        case .notInstalled:
-                            Label("Not installed", systemImage: "circle.dashed").foregroundStyle(.secondary)
-                            Button("Install") { change(ClaudeHookInstaller.install) }
-                        }
-                    }
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Claude Code hooks")
-                        Text("Lets any claude in a Merlix terminal report its status and conversation, including one typed by hand.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            } header: {
-                Text("Claude Code")
-            } footer: {
-                Text(hookError ?? "Adds entries to ~/.claude/settings.json, next to your own hooks, after saving a backup beside it. They run ~/.merlix/claude-hook.sh, which does nothing outside Merlix. Remove takes out only Merlix’s entries.")
-                    .foregroundStyle(hookError == nil ? .secondary : Color.red)
-                    .font(.footnote)
-            }
-
             Section {
                 LabeledContent {
                     HStack(spacing: 10) {
@@ -1012,19 +1017,8 @@ private struct PermissionsPane: View {
         }
     }
 
-    private func change(_ action: () throws -> Void) {
-        do {
-            try action()
-            hookError = nil
-        } catch {
-            hookError = error.localizedDescription
-        }
-        hooks = ClaudeHookInstaller.state
-    }
-
     private func refresh() async {
         notifications = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
-        hooks = ClaudeHookInstaller.state
         screenRecording = CGPreflightScreenCaptureAccess()
     }
 }
