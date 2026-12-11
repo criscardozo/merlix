@@ -1093,12 +1093,13 @@ final class Workspace {
 
     private func handle(_ event: HookEvent) {
         guard let session = sessions.first(where: { $0.id == event.sessionID }) else { return }
+        let reporting = session.hooksActive
         session.hooksActive = true
         if event.name == "SessionStart" {
             session.sessionStartSeen = true
             // A fresh `claude` while one is already followed is nested (`claude -p`
             // from a tool, or one in a split); /clear and /resume switch conversation.
-            guard session.claudeSessionID == nil || event.source == "clear" || event.source == "resume"
+            guard !reporting || session.claudeSessionID == nil || event.source == "clear" || event.source == "resume"
                 || event.claudeSessionID == session.claudeSessionID
             else { return }
             adopt(event, in: session)
@@ -1108,14 +1109,20 @@ final class Workspace {
         }
         // Events of another conversation in the same terminal.
         if session.sessionStartSeen, let id = event.claudeSessionID, id != session.claudeSessionID { return }
-        // A Claude typed by hand in a shell session ended (not /clear, which
-        // starts another conversation right away): the shell is back.
+        // Claude exited (not /clear or /resume, which go straight on to another
+        // conversation): the shell is back. A claude typed in it next is followed
+        // afresh, and until then the terminal's own reports count again.
         if event.name == "SessionEnd" {
-            if !session.isClaude, event.reason != "clear" {
-                session.claudeSessionID = nil
-                session.transcriptPath = nil
-                session.claudeDirectory = nil
-                save()
+            if event.reason != "clear", event.reason != "resume" {
+                session.hooksActive = false
+                session.sessionStartSeen = false
+                // A shell session forgets it; a Claude session keeps it to resume.
+                if !session.isClaude {
+                    session.claudeSessionID = nil
+                    session.transcriptPath = nil
+                    session.claudeDirectory = nil
+                    save()
+                }
             }
             session.agents = []
             refreshContext(session)

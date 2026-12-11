@@ -45,11 +45,13 @@ final class ClaudeHooks {
     private var acceptSource: DispatchSourceRead?
     private var connections: [Int32: (source: DispatchSourceRead, buffer: Data)] = [:]
 
-    /// Hook events that change a session's status, plus the subagents it runs.
-    /// SessionStart only accepts command hooks, and Merlix does not need it.
+    /// Hook events that change a session's status, plus the subagents it runs
+    /// and the end of the conversation. SessionStart only accepts command hooks,
+    /// and Merlix does not need it.
     private static let events = [
         "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
         "PermissionRequest", "PermissionDenied", "Notification", "Stop", "StopFailure", "SubagentStart", "SubagentStop",
+        "SessionEnd",
     ]
 
     private init() {
