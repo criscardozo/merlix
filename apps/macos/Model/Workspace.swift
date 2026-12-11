@@ -978,17 +978,29 @@ final class Workspace {
             guard let session else { return }
             if let search = session.search {
                 if let needle, !needle.isEmpty { search.needle = needle }
+                if let view, search.surface !== view {
+                    // ⌘F in another pane moves the search there.
+                    let previous = search.surface
+                    search.surface = view
+                    previous?.performBinding("end_search")
+                    search.total = nil
+                    search.selected = nil
+                    if !search.needle.isEmpty { view.performBinding("search:\(search.needle)") }
+                }
                 search.focusRequest += 1
             } else {
-                session.search = SearchState(needle: needle ?? "")
+                session.search = SearchState(needle: needle ?? "", surface: view)
             }
         case .searchEnded:
+            guard let search = session?.search, search.surface == nil || search.surface === view else { return }
             session?.search = nil
             if let view { view.window?.makeFirstResponder(view) }
         case .searchTotal(let total):
-            session?.search?.total = total
+            guard let search = session?.search, search.surface === view else { return }
+            search.total = total
         case .searchSelected(let selected):
-            session?.search?.selected = selected
+            guard let search = session?.search, search.surface === view else { return }
+            search.selected = selected
         case .newSplit(let direction):
             guard let session, let view else { return }
             split(view, in: session, direction: direction)

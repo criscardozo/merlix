@@ -207,9 +207,12 @@ final class SearchState {
     var selected: Int?
     /// Bumped to pull keyboard focus back into the find field.
     var focusRequest = 0
+    /// The pane being searched, which keeps the search when focus moves to another.
+    @ObservationIgnored weak var surface: TerminalSurfaceView?
 
-    init(needle: String = "") {
+    init(needle: String = "", surface: TerminalSurfaceView?) {
         self.needle = needle
+        self.surface = surface
     }
 }
 

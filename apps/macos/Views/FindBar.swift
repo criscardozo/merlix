@@ -56,17 +56,21 @@ struct FindBar: View {
                 try? await Task.sleep(for: .milliseconds(300))
                 if Task.isCancelled { return }
             }
-            session.activeSurface?.performBinding("search:\(search.needle)")
+            target?.performBinding("search:\(search.needle)")
         }
     }
 
+    /// The pane the search started in, even after focus moved to another.
+    private var target: TerminalSurfaceView? { search.surface ?? session.activeSurface }
+
     private func navigate(_ direction: String) {
-        session.activeSurface?.performBinding("navigate_search:\(direction)")
+        target?.performBinding("navigate_search:\(direction)")
     }
 
     private func close() {
-        session.activeSurface?.performBinding("end_search")
+        let view = target
+        view?.performBinding("end_search")
         session.search = nil
-        if let view = session.activeSurface { view.window?.makeFirstResponder(view) }
+        if let view { view.window?.makeFirstResponder(view) }
     }
 }
