@@ -92,6 +92,9 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
     }
 
     isolated deinit {
+        // A surface freed without destroy() must not leave secure input wanted
+        // under an identifier a new surface could reuse.
+        SecureInput.shared.forget(self)
         windowObservers.forEach(NotificationCenter.default.removeObserver)
         if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
         if let surface { ghostty_surface_free(surface) }

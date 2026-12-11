@@ -213,7 +213,27 @@ final class PaneHost: NSView {
         split.removeArrangedSubview(survivor)
         survivor.removeFromSuperview()
         replace(split, in: parent, with: survivor)
+        if let inner = survivor as? PaneSplitView { flatten(inner) }
         if hadFocus, let responder { window?.makeFirstResponder(responder) }
+    }
+
+    /// A split left inside one of the same orientation joins it, so its panes
+    /// share that row or column like any others.
+    private func flatten(_ inner: PaneSplitView) {
+        guard let outer = inner.superview as? PaneSplitView, outer.isVertical == inner.isVertical,
+              let index = outer.arrangedSubviews.firstIndex(of: inner) else { return }
+        var extents = outer.extents
+        extents.replaceSubrange(index...index, with: inner.extents)
+        let children = inner.arrangedSubviews
+        outer.removeArrangedSubview(inner)
+        inner.removeFromSuperview()
+        for (offset, child) in children.enumerated() {
+            child.removeFromSuperview()
+            outer.insertArrangedSubview(child, at: index + offset)
+        }
+        outer.userSized = outer.userSized || inner.userSized
+        outer.adjustSubviews()
+        outer.setExtents(extents)
     }
 
     /// Shares out the room in every split by how many panes sit side by side
@@ -392,6 +412,13 @@ final class PaneSplitView: NSSplitView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         dividerStyle = .thin
+        // Also during a divider drag, which moves no divider through setPosition.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(didResizeSubviews), name: NSSplitView.didResizeSubviewsNotification, object: self)
+    }
+
+    @objc private func didResizeSubviews(_ notification: Notification) {
+        host?.refreshHighlight()
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
