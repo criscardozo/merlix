@@ -58,8 +58,10 @@ struct CodeEditor: NSViewRepresentable {
     func updateNSView(_ view: NSView, context: Context) {
         let coordinator = context.coordinator
         if coordinator.file !== file || coordinator.revision != file.revision {
+            // The same file reloaded from disk keeps its place.
+            let keepPosition = coordinator.file === file
             coordinator.file = file
-            coordinator.load(background: background)
+            coordinator.load(background: background, keepPosition: keepPosition)
         } else if coordinator.background != background {
             // A theme change: restyle in place, keeping the selection and undo.
             coordinator.restyle(background: background)
@@ -87,8 +89,10 @@ struct CodeEditor: NSViewRepresentable {
         }
 
         /// Puts the file's text in the view and colours it.
-        func load(background: TerminalBackground) {
+        func load(background: TerminalBackground, keepPosition: Bool = false) {
             guard let textView else { return }
+            let selection = textView.selectedRange()
+            let origin = textView.enclosingScrollView?.contentView.bounds.origin
             self.background = background
             revision = file.revision
             highlighter = SyntaxHighlighter(fileExtension: file.url.pathExtension)
@@ -100,6 +104,17 @@ struct CodeEditor: NSViewRepresentable {
             textView.string = file.text
             ruler?.update(colour: Self.colour(background.foreground), font: Self.font)
             if !large { highlight() }
+            if keepPosition, let origin, let clip = textView.enclosingScrollView?.contentView,
+               let container = textView.textContainer {
+                let length = (textView.string as NSString).length
+                let location = min(selection.location, length)
+                textView.setSelectedRange(NSRange(location: location, length: min(selection.length, length - location)))
+                // Lay out first so the view has its new height to scroll within.
+                textView.layoutManager?.ensureLayout(for: container)
+                let maxY = max(0, textView.frame.height - clip.bounds.height)
+                clip.scroll(to: NSPoint(x: origin.x, y: min(origin.y, maxY)))
+                textView.enclosingScrollView?.reflectScrolledClipView(clip)
+            }
         }
 
         func restyle(background: TerminalBackground) {
