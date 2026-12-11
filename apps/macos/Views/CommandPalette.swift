@@ -81,6 +81,7 @@ struct CommandPalette: View {
                         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                             row(item, highlighted: index == highlighted)
                                 .onTapGesture { highlighted = index; run(items) }
+                                .onHover { if $0 { highlighted = index } }
                         }
                     }
                     .padding(6)
@@ -91,10 +92,22 @@ struct CommandPalette: View {
                 }
             }
             if items.isEmpty {
-                Text(mode == .paths && paths.isEmpty ? "No files in this project" : "No matches")
+                Text(emptyText)
                     .foregroundStyle(.secondary)
                     .padding(.bottom, 14)
             }
+            Divider()
+            HStack(spacing: 14) {
+                Text("↑↓ to choose")
+                Text("↩ to \(mode == .paths ? "insert" : "open")")
+                if mode != .paths { Text("⇥ to change order") }
+                Spacer()
+                Text("esc to close")
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(.tertiary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 7)
         }
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
@@ -149,8 +162,7 @@ struct CommandPalette: View {
         var items = sessions.map { session in
             Item(
                 id: session.id.uuidString,
-                title: session.displayName,
-                detail: workspace.project(for: session)?.name ?? "",
+                title: workspace.title(of: session),
                 session: session,
                 run: { workspace.select(session.id) })
         }
@@ -224,6 +236,12 @@ struct CommandPalette: View {
             },
         ]
         return items
+    }
+
+    private var emptyText: String {
+        if mode == .paths { return paths.isEmpty ? "No files in this project" : "No matches" }
+        if query.isEmpty || workspace.sessions.isEmpty && sessionsOnly { return "No sessions" }
+        return "No matches"
     }
 
     private var placeholder: String {

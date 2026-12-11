@@ -24,10 +24,14 @@ final class Workspace {
         if paletteVisible, paletteMode == mode {
             closePalette()
         } else {
+            if !paletteVisible { paletteReturn = Activation.mainWindow?.firstResponder as? NSView }
             paletteMode = mode
             paletteVisible = true
         }
     }
+
+    /// What had the keyboard before the palette opened: a terminal, or a file's editor.
+    @ObservationIgnored private weak var paletteReturn: NSView?
 
     static let recentPathsKey = "recentInsertedPaths"
 
@@ -44,11 +48,16 @@ final class Workspace {
         UserDefaults.merlix.set(Array(recent.prefix(30)), forKey: Self.recentPathsKey)
     }
 
-    /// Hides the palette and gives the keyboard back to the terminal.
+    /// Hides the palette and gives the keyboard back to what had it, or to the
+    /// terminal when that went out of sight (the palette picked another session).
     func closePalette() {
         paletteVisible = false
-        if let view = selectedSession?.activeSurface {
-            DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
+        let back = paletteReturn
+        paletteReturn = nil
+        DispatchQueue.main.async { [weak self] in
+            let view = back.flatMap { $0.window != nil && !$0.isHiddenOrHasHiddenAncestor ? $0 : nil }
+                ?? self?.selectedSession?.activeSurface
+            if let view { view.window?.makeFirstResponder(view) }
         }
     }
     /// In-app notifications, newest last.
@@ -147,6 +156,12 @@ final class Workspace {
 
     func project(for session: Session) -> Project? {
         projects.first { $0.id == session.projectID }
+    }
+
+    /// The project's name; its later sessions add their own ("notes · tests").
+    func title(of session: Session) -> String {
+        guard let project = project(for: session) else { return session.displayName }
+        return sessions(in: project).first?.id == session.id ? project.name : "\(project.name) · \(session.displayName)"
     }
 
     func projects(in group: ProjectGroup?) -> [Project] {

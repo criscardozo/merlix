@@ -171,9 +171,8 @@ private struct SessionTab: View {
 
     /// The project's name; later sessions of a project add their own.
     private func title(_ project: Project?) -> String {
-        guard !perProject, let project else { return session.displayName }
-        let first = workspace.sessions(in: project).first?.id == session.id
-        return first ? project.name : "\(project.name) · \(session.displayName)"
+        guard !perProject, project != nil else { return session.displayName }
+        return workspace.title(of: session)
     }
 }
 
