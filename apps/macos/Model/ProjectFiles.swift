@@ -120,7 +120,8 @@ final class EditedFile {
             changedOnDisk = true
             throw DiskConflict.changed
         }
-        try text.write(to: url, atomically: true, encoding: .utf8)
+        // To the link's target: an atomic write to the link would replace it with a plain file.
+        try text.write(to: url.resolvingSymlinksInPath(), atomically: true, encoding: .utf8)
         savedText = text
         savedMissing = false
         changedOnDisk = false
