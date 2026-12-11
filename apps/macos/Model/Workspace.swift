@@ -940,7 +940,10 @@ final class Workspace {
             session.unread = true
         case .userInput:
             guard let session = main, session.status == .needsYou || session.status == .error else { return }
-            set(session, to: .idle)
+            // An answered permission or question lets the turn carry on, and the
+            // next hook may be minutes away (a long command). Turning it down with
+            // Esc fires no Stop; like an interrupt, only the progress report clearing ends it.
+            set(session, to: session.status == .needsYou && session.hooksActive ? .working : .idle)
         case .focused:
             // Focus coming back to the same pane (after the palette or find bar)
             // is not a new look; it would undo Mark as Unread.
