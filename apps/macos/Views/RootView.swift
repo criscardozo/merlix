@@ -176,7 +176,7 @@ private struct DetailCard: View {
             }
             if let root, let file = files.activeFile(in: root) {
                 VStack(spacing: 0) {
-                    if file.changedOnDisk { ChangedOnDiskBar(file: file) }
+                    if file.changedOnDisk || file.deletedOnDisk { ChangedOnDiskBar(file: file) }
                     if file.preview != nil, !file.showsSource {
                         PreviewView(file: file, root: root, revision: file.previewRevision)
                             // Each tab its own web view, not one reused for whichever tab is on show.

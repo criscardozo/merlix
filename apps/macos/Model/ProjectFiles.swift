@@ -31,14 +31,30 @@ final class EditedFile {
     /// Bumped when the text is replaced from disk, so the editor reloads it.
     private(set) var revision = 0
     /// The file changed on disk while it had unsaved edits.
-    var changedOnDisk = false
+    private(set) var changedOnDisk = false
+    /// The file was deleted or moved away on disk.
+    private(set) var deletedOnDisk = false
+    /// Keep Mine on a deleted file: the next save writes it again.
+    private var savedMissing = false
     /// A line the editor should scroll to and select, once.
     var revealLine: Int?
     /// Its own undo history, which survives switching tabs; the window's
     /// would be shared by every editor and the terminal.
     @ObservationIgnored let undoManager = UndoManager()
 
-    var isDirty: Bool { text != savedText }
+    var isDirty: Bool { savedMissing || text != savedText }
+
+    /// Why a save did not write: the disk no longer holds what the editor started from.
+    enum DiskConflict: LocalizedError {
+        case changed, deleted
+
+        var errorDescription: String? {
+            switch self {
+            case .changed: "It changed on disk since Merlix read it. Reload it, or keep yours and save again."
+            case .deleted: "It was deleted or moved on disk. Keep yours to save it there again."
+            }
+        }
+    }
 
     enum Preview {
         /// HTML or SVG: text that renders.
@@ -68,19 +84,47 @@ final class EditedFile {
     /// Only text is ever written back; an image or a page has none.
     var hasText: Bool { preview != .media && preview != .page }
 
+    /// Writes the text, unless the disk changed since it was read: then the
+    /// Changed or Deleted on Disk bar shows and the save throws.
     func save() throws {
         guard hasText else { return }
+        if !FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
+            if !savedMissing {
+                deletedOnDisk = true
+                throw DiskConflict.deleted
+            }
+        } else if let disk = try? String(contentsOf: url, encoding: .utf8), savedMissing || disk != savedText {
+            savedMissing = false
+            deletedOnDisk = false
+            changedOnDisk = true
+            throw DiskConflict.changed
+        }
         try text.write(to: url, atomically: true, encoding: .utf8)
         savedText = text
+        savedMissing = false
         changedOnDisk = false
+        deletedOnDisk = false
         previewRevision += 1
+    }
+
+    /// Keeps the edits over what is on disk now; the next save replaces it.
+    func keepMine() {
+        if deletedOnDisk {
+            savedMissing = true
+        } else if let disk = try? String(contentsOf: url, encoding: .utf8) {
+            savedText = disk
+        }
+        changedOnDisk = false
+        deletedOnDisk = false
     }
 
     /// Takes the disk's version; unsaved edits are lost.
     func reload() {
         guard hasText, let disk = try? String(contentsOf: url, encoding: .utf8) else { return }
         savedText = disk
+        savedMissing = false
         changedOnDisk = false
+        deletedOnDisk = false
         replaceText(disk)
         previewRevision += 1
     }
@@ -104,6 +148,18 @@ final class EditedFile {
         guard hasText else {
             previewRevision += 1
             return
+        }
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
+            if !savedMissing {
+                changedOnDisk = false
+                deletedOnDisk = true
+            }
+            return
+        }
+        if deletedOnDisk || savedMissing {
+            // Back again, from a checkout or an undo of the delete.
+            deletedOnDisk = false
+            savedMissing = false
         }
         guard let disk = try? String(contentsOf: url, encoding: .utf8), disk != savedText else { return }
         if isDirty {

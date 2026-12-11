@@ -155,7 +155,7 @@ struct FilesPanel: View {
         let background = GhosttyRuntime.shared.background
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         return VStack(spacing: 0) {
-            if file.changedOnDisk { ChangedOnDiskBar(file: file) }
+            if file.changedOnDisk || file.deletedOnDisk { ChangedOnDiskBar(file: file) }
             CodeEditor(file: file, background: background)
         }
         .background(Color(red: background.red, green: background.green, blue: background.blue).opacity(background.opacity))
@@ -224,17 +224,20 @@ private struct FileRow: View {
     }
 }
 
-/// Shown over an editor whose file changed on disk while it had unsaved edits.
+/// Shown over an editor whose file changed on disk while it had unsaved
+/// edits, or was deleted or moved away.
 struct ChangedOnDiskBar: View {
     let file: EditedFile
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("Changed on disk")
+            Text(file.deletedOnDisk ? "Deleted on disk" : "Changed on disk")
                 .font(.system(size: 12, weight: .medium))
             Spacer()
-            Button("Reload") { file.reload() }
-            Button("Keep Mine") { file.changedOnDisk = false }
+            if !file.deletedOnDisk {
+                Button("Reload") { file.reload() }
+            }
+            Button("Keep Mine") { file.keepMine() }
         }
         .controlSize(.small)
         .padding(.horizontal, 10)
