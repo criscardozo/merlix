@@ -465,11 +465,16 @@ private struct GroupHeader<Menu: View>: View {
                     .rotationEffect(.degrees(collapsed ? 0 : 90))
             }
             Spacer()
-            if needsYou > 0 {
-                Text("\(needsYou) needs you")
-                    .foregroundStyle(.orange)
+            // Ends where the rows' status icons end; "…" takes its place on hover, as in rows.
+            ZStack(alignment: .trailing) {
+                if needsYou > 0 {
+                    Text("\(needsYou) needs you")
+                        .foregroundStyle(.orange)
+                        .padding(.trailing, (SidebarMetrics.statusColumn - metrics.statusIcon) / 2)
+                        .opacity(hovering ? 0 : 1)
+                }
+                MoreButton(visible: hovering, menu: menu)
             }
-            MoreButton(visible: hovering, menu: menu)
         }
         .font(.system(size: metrics.smallText, weight: .semibold))
         .padding(.leading, 10)
@@ -545,7 +550,7 @@ private struct ProjectRow<Menu: View>: View {
                 }
                 MoreButton(visible: hovering, menu: menu)
             }
-            .frame(width: 22, height: 22)
+            .frame(width: SidebarMetrics.statusColumn, height: SidebarMetrics.statusColumn)
         }
         .font(.system(size: metrics.textSize))
         .opacity((running ?? session?.isRunning) == true || selected || hovering ? 1 : 0.6)

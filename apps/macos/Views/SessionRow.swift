@@ -21,6 +21,9 @@ struct SidebarMetrics: Equatable {
     var mark: CGFloat { (9 * scale).rounded() }
     /// Extra sessions sit under their project's name.
     var sessionIndent: CGFloat { (26 * scale).rounded() }
+    /// The box at a row's right end that holds its status icon, or "…" on hover;
+    /// rows, session rows and group labels line up on it.
+    static let statusColumn: CGFloat = 22
 }
 
 extension EnvironmentValues {
@@ -50,10 +53,12 @@ struct SessionRow: View {
             Spacer(minLength: 4)
             StatusIcon(status: session.status, unread: session.unread, animated: true)
                 .frame(width: metrics.statusIcon, height: metrics.statusIcon)
+                .frame(width: SidebarMetrics.statusColumn)
         }
         .font(.system(size: metrics.textSize))
         .opacity(session.isRunning || selected ? 1 : 0.55)
-        .padding(.horizontal, 10)
+        .padding(.leading, 10)
+        .padding(.trailing, 4)
         .frame(height: StatusLine.shows(session) ? metrics.sessionRowWithStatus : metrics.sessionRow)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
