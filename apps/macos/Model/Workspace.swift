@@ -77,19 +77,21 @@ final class Workspace {
         banners.removeAll { $0.id == id }
     }
 
-    /// Restart Merlix When Idle is armed: Merlix restarts once no session is working.
+    /// Restart Merlix When Idle is armed: Merlix restarts once no session is busy.
     private(set) var relaunchArmed = false
     /// Quitting to restart: no countdown, and the helper starts on the way out.
     @ObservationIgnored private(set) var relaunching = false
 
-    /// Arms Restart Merlix When Idle, or cancels it. With nothing working it restarts at once.
+    /// Arms Restart Merlix When Idle, or cancels it. With nothing busy it restarts at once.
     func toggleRelaunchWhenIdle() {
         relaunchArmed.toggle()
         relaunchIfIdle()
     }
 
     private func relaunchIfIdle() {
-        guard relaunchArmed, !relaunching, !sessions.contains(where: { $0.status == .working }) else { return }
+        // A session waiting on a question or with subagents still running would lose them too.
+        let busy = sessions.contains { $0.status == .working || $0.status == .needsYou || !$0.agents.isEmpty }
+        guard relaunchArmed, !relaunching, !busy else { return }
         relaunching = true
         // After the menu or palette that armed it has closed.
         DispatchQueue.main.async { NSApp.terminate(nil) }
@@ -1077,6 +1079,7 @@ final class Workspace {
             session.agents = []
             refreshContext(session)
             set(session, to: .idle)
+            relaunchIfIdle()
             return
         }
         // Without SessionStart (only --settings hooks), the first event of a
@@ -1148,6 +1151,7 @@ final class Workspace {
         case "SubagentStop":
             // Also sent for Claude Code's own helpers, which never reported a start.
             if let id = event.agentID { session.agents.remove(id) }
+            relaunchIfIdle()
         default:
             break
         }
