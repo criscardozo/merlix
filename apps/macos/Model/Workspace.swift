@@ -1204,6 +1204,11 @@ final class Workspace {
             }
         case "Stop":
             // Subagents sent to the background outlive the turn; the rest are over.
+            // Not yet seen: whether background_tasks ids are the agent_ids
+            // SubagentStart gave. The log line shows both after a real session.
+            if !session.agents.isEmpty || !event.backgroundAgentIDs.isEmpty {
+                logger.notice("Stop: background subagents \(event.backgroundAgentIDs, privacy: .public), tracked \(session.agents.sorted(), privacy: .public)")
+            }
             session.agents.formIntersection(event.backgroundAgentIDs)
             set(session, to: .done, message: event.lastMessage.map { String($0.prefix(300)) })
             refreshContext(session)
