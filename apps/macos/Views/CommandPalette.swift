@@ -153,7 +153,7 @@ struct CommandPalette: View {
         .frame(height: 30)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(.primary.opacity(highlighted ? 0.1 : 0)))
+                .fill(.primary.opacity(highlighted ? SidebarMetrics.selectedFill : 0)))
         .contentShape(Rectangle())
     }
 

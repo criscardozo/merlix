@@ -24,6 +24,12 @@ struct SidebarMetrics: Equatable {
     /// The box at a row's right end that holds its status icon, or "…" on hover;
     /// rows, session rows and group labels line up on it.
     static let statusColumn: CGFloat = 22
+    /// One look for sidebar rows, tabs and palette rows: a session not running
+    /// is faded, the selected row and the one under the pointer are filled.
+    static let dormantOpacity = 0.6
+    static let selectedFill = 0.1
+    static let hoverFill = 0.04
+    static let spacing: CGFloat = 9
 }
 
 extension EnvironmentValues {
@@ -37,9 +43,9 @@ struct SessionRow: View {
     @Environment(\.sidebarMetrics) private var metrics
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: SidebarMetrics.spacing) {
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 10) {
+                HStack(spacing: SidebarMetrics.spacing) {
                     Text(session.displayName)
                         .fontWeight(session.unread ? .semibold : .regular)
                         .lineLimit(1)
@@ -56,13 +62,13 @@ struct SessionRow: View {
                 .frame(width: SidebarMetrics.statusColumn)
         }
         .font(.system(size: metrics.textSize))
-        .opacity(session.isRunning || selected ? 1 : 0.55)
+        .opacity(session.isRunning || selected ? 1 : SidebarMetrics.dormantOpacity)
         .padding(.leading, 10)
         .padding(.trailing, 4)
         .frame(height: StatusLine.shows(session) ? metrics.sessionRowWithStatus : metrics.sessionRow)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(.primary.opacity(selected ? 0.1 : hovering ? 0.04 : 0)))
+                .fill(.primary.opacity(selected ? SidebarMetrics.selectedFill : hovering ? SidebarMetrics.hoverFill : 0)))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
     }

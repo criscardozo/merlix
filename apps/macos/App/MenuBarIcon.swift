@@ -56,7 +56,7 @@ final class MenuBarIcon: NSObject, NSMenuDelegate {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.update() } }
         }
         button.title = count > 0 ? "\(count)" : ""
-        button.setAccessibilityLabel(count > 0 ? "Merlix, \(count) need you" : "Merlix")
+        button.setAccessibilityLabel(count == 0 ? "Merlix" : count == 1 ? "Merlix, 1 session needs you" : "Merlix, \(count) sessions need you")
     }
 
     // MARK: Menu

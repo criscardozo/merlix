@@ -271,7 +271,7 @@ final class Workspace {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.prompt = "Choose"
-        panel.message = "Choose the project's folder"
+        panel.message = "Choose the project’s folder"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let path = url.standardizedFileURL.path(percentEncoded: false)
         if let existing = projects.first(where: { $0.path == path }) {
@@ -476,8 +476,8 @@ final class Workspace {
             let alert = NSAlert()
             alert.messageText = "Remove “\(project.name)”?"
             alert.informativeText = running.count == 1
-                ? "Its running session will be closed. This can't be undone."
-                : "Its \(running.count) running sessions will be closed. This can't be undone."
+                ? "Its running session will be closed. This can’t be undone."
+                : "Its \(running.count) running sessions will be closed. This can’t be undone."
             alert.addButton(withTitle: "Remove")
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -640,7 +640,7 @@ final class Workspace {
                 alert.messageText = "Save changes to “\(file.url.lastPathComponent)”?"
                 alert.addButton(withTitle: "Save")
                 alert.addButton(withTitle: "Cancel")
-                alert.addButton(withTitle: "Don't Save")
+                alert.addButton(withTitle: "Don’t Save")
                 switch alert.runModal() {
                 case .alertFirstButtonReturn: guard file.saveOrAlert() else { return }
                 case .alertSecondButtonReturn: return
@@ -1506,7 +1506,7 @@ final class Workspace {
         logger.error("\(path, privacy: .public) could not be read, saving is off: \(error, privacy: .public)")
         DispatchQueue.main.async {
             let alert = NSAlert()
-            alert.messageText = "Merlix couldn't read its workspace"
+            alert.messageText = "Merlix couldn’t read its workspace"
             alert.informativeText = "\(error.localizedDescription)\n\nNothing will be saved over \(path) until Merlix is restarted and can read it."
             alert.runModal()
         }

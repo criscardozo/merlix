@@ -38,10 +38,12 @@ struct SessionTabs: View {
     @State private var stripWidth: CGFloat = 0
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView(.horizontal) {
             HStack(spacing: 2) {
                 ForEach(perProject ? workspace.tabSessions : workspace.orderedSessions) { session in
                     SessionTab(session: session, selected: session.id == workspace.selectedSessionID, perProject: perProject)
+                        .id(session.id)
                         .overlay(alignment: .leading) { line(session.id, before: true) }
                         .overlay(alignment: .trailing) { line(session.id, before: false) }
                         .onTapGesture { workspace.select(session.id) }
@@ -68,6 +70,12 @@ struct SessionTabs: View {
         }
         .scrollIndicators(.never)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { stripWidth = $0 }
+        // A tab picked with ⌘1–9, the palette or the sidebar comes into view.
+        .onChange(of: workspace.selectedSessionID, initial: true) {
+            guard let id = workspace.selectedSessionID else { return }
+            withAnimation(.smooth(duration: 0.2)) { proxy.scrollTo(id) }
+        }
+        }
     }
 
     @ViewBuilder
@@ -106,7 +114,7 @@ private struct NewTabButton: View {
             Image(systemName: "plus")
         }
         .buttonStyle(HeaderButtonStyle())
-        .help(Shortcuts.help("New Session", .newSession))
+        .shortcutHelp("New Session", .newSession)
         .accessibilityLabel("New Session")
     }
 }
@@ -146,20 +154,20 @@ private struct SessionTab: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
-                    .help("Close Session")
+                    .shortcutHelp("Close Session", .close)
                     .accessibilityLabel("Close Session")
                 }
             }
             .frame(width: 13, height: 13)
         }
         .font(.system(size: 12))
-        .opacity(session.isRunning || selected ? 1 : 0.6)
+        .opacity(session.isRunning || selected ? 1 : SidebarMetrics.dormantOpacity)
         .padding(.horizontal, 10)
         .frame(minWidth: 110, maxWidth: 200)
         .frame(height: 30)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(.primary.opacity(selected ? 0.12 : hovering ? 0.05 : 0)))
+                .fill(.primary.opacity(selected ? SidebarMetrics.selectedFill : hovering ? SidebarMetrics.hoverFill : 0)))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .help(project?.displayPath ?? "")

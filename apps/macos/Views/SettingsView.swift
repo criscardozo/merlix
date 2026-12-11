@@ -239,7 +239,7 @@ private struct InterfacePane: View {
                     .frame(maxWidth: 300)
                 }
                 Toggle("Show session type", isOn: $showSessionType)
-                    .help("A mark beside each session's name: an asterisk for Claude Code, >_ for a shell")
+                    .help("A mark beside each session’s name: an asterisk for Claude Code, >_ for a shell")
             }
 
             Section {
@@ -471,7 +471,7 @@ private struct TerminalPane: View {
                     Button("Open ghostty.conf") { GhosttyRuntime.shared.openOverrides() }
                 }
             } footer: {
-                Text("Spacing and everything else Ghostty supports go in Merlix's ghostty.conf. Font, size and colours set here take precedence over it.")
+                Text("Spacing and everything else Ghostty supports go in Merlix’s ghostty.conf. Font, size and colours set here take precedence over it.")
                     .foregroundStyle(.secondary)
                     .font(.footnote)
             }
@@ -641,7 +641,7 @@ private struct ThemeRow: View {
                         .background(Capsule().fill(.quaternary))
                 }
                 Spacer()
-                Text(theme.isEmpty ? ghostty ?? "Ghostty's default" : theme)
+                Text(theme.isEmpty ? ghostty ?? "Ghostty’s default" : theme)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -931,7 +931,7 @@ private struct PermissionsPane: View {
             } header: {
                 Text("Claude Code")
             } footer: {
-                Text(hookError ?? "Adds entries to ~/.claude/settings.json, next to your own hooks, after saving a backup beside it. They run ~/.merlix/claude-hook.sh, which does nothing outside Merlix. Remove takes out only Merlix's entries.")
+                Text(hookError ?? "Adds entries to ~/.claude/settings.json, next to your own hooks, after saving a backup beside it. They run ~/.merlix/claude-hook.sh, which does nothing outside Merlix. Remove takes out only Merlix’s entries.")
                     .foregroundStyle(hookError == nil ? .secondary : Color.red)
                     .font(.footnote)
             }

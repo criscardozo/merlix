@@ -15,6 +15,10 @@ struct RootView: View {
     @AppStorage(SidebarStyle.key, store: .merlix) private var sidebarStyle = SidebarStyle.sessions.rawValue
     @AppStorage("filesVisible", store: .merlix) private var filesVisible = false
     @AppStorage("filesWidth", store: .merlix) private var filesWidth = 440.0
+    /// Full screen hides the traffic lights, and their gap goes with them.
+    @State private var fullScreen = false
+
+    private var leadingInset: CGFloat { fullScreen ? 12 : trafficLightsWidth }
 
     /// Sidebar and Tabs: projects in the sidebar, the selected one's sessions as tabs.
     private var projectTabs: Bool { sidebarVisible && sidebarStyle == SidebarStyle.tabs.rawValue }
@@ -33,7 +37,7 @@ struct RootView: View {
             // becomes the title bar.
             DetailCard(
                 flush: !sidebarVisible, tabs: !sidebarVisible && hiddenStyle == HiddenSidebarStyle.tabs.rawValue,
-                projectTabs: projectTabs)
+                projectTabs: projectTabs, leadingInset: leadingInset)
                 .padding(sidebarVisible ? EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: filesVisible ? 0 : 8) : EdgeInsets())
             if filesVisible {
                 FilesPanel()
@@ -43,7 +47,7 @@ struct RootView: View {
         }
         .overlay(alignment: .topTrailing) {
             if filesVisible {
-                SidebarResizeHandle(width: $filesWidth, range: 300...900, growsLeftward: true)
+                SidebarResizeHandle(width: $filesWidth, range: 300...900, standard: 440, growsLeftward: true)
                     .padding(.top, titleBarHeight)
                     .offset(x: -filesWidth + 5)
             }
@@ -55,13 +59,13 @@ struct RootView: View {
                 SidebarToggle()
                 if !sidebarVisible { NewSessionMenu() }
             }
-            .padding(.leading, trafficLightsWidth)
+            .padding(.leading, leadingInset)
             .frame(height: titleBarHeight)
         }
         .overlay(alignment: .topLeading) {
             // Above the card, so the whole gap between sidebar and card grabs.
             if sidebarVisible {
-                SidebarResizeHandle(width: $sidebarWidth)
+                SidebarResizeHandle(width: $sidebarWidth, standard: 260)
                     .padding(.top, titleBarHeight)
                     .offset(x: sidebarWidth - 5)
             }
@@ -80,6 +84,8 @@ struct RootView: View {
         .navigationTitle("Merlix")
         .background(WindowConfigurator())
         .onChange(of: workspace.settingsRequest) { openSettings() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { _ in fullScreen = true }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willExitFullScreenNotification)) { _ in fullScreen = false }
         // The Project 1–9 menu items come and go with the layout.
         .onChange(of: projectTabs) { Shortcuts.refreshMenus() }
         // Files follow the selected project even with the panel closed: its tabs live in the card.
@@ -136,6 +142,8 @@ private struct DetailCard: View {
     let tabs: Bool
     /// The header is a strip of tabs, one per session of the selected project.
     let projectTabs: Bool
+    /// Where the strip's controls start beside the traffic lights.
+    let leadingInset: CGFloat
 
     var body: some View {
         let background = GhosttyRuntime.shared.background
@@ -166,7 +174,7 @@ private struct DetailCard: View {
                     .padding(.trailing, 10)
             }
                 // Flush, the header is the title bar: leave room for the traffic lights and controls.
-                .padding(.leading, flush ? trafficLightsWidth + 56 : 0)
+                .padding(.leading, flush ? leadingInset + 56 : 0)
                 .frame(height: flush ? titleBarHeight : titleBarHeight - 16)
                 // The whole strip is the title bar, also beside the traffic lights and the tabs.
                 .titleBarStrip()
@@ -211,7 +219,7 @@ private struct DetailCard: View {
             }
         }
         .clipShape(shape)
-        .overlay(shape.strokeBorder(.white.opacity(flush ? 0 : 0.06)))
+        .overlay(shape.strokeBorder(.primary.opacity(flush ? 0 : 0.08)))
         .shadow(color: .black.opacity(flush ? 0 : 0.25), radius: 8, y: 2)
     }
 
@@ -255,13 +263,16 @@ private struct CardHeader: View {
                 // The labels let clicks through to the strip, so a double-click on them works like on a title.
                 Group {
                     ProjectIconView(project: project, size: 16)
+                    // The names keep their room; the folder gives way first.
                     Text(project.name)
                         .fontWeight(.semibold)
                         .lineLimit(1)
+                        .layoutPriority(2)
                     // Further sessions of a project are told apart by their own name.
                     if workspace.sessions(in: project).first?.id != session.id {
                         Text(session.displayName)
                             .lineLimit(1)
+                            .layoutPriority(1)
                     }
                 }
                 .allowsHitTesting(false)
@@ -349,6 +360,15 @@ private struct PaneControls: View {
     }
 }
 
+private struct PaneButtonHelp: ViewModifier {
+    let label: String
+    let action: MenuAction?
+
+    func body(content: Content) -> some View {
+        if let action { content.shortcutHelp(label, action) } else { content.help(label) }
+    }
+}
+
 private struct PaneButton: View {
     let symbol: String
     let label: String
@@ -361,7 +381,7 @@ private struct PaneButton: View {
             Image(systemName: symbol)
         }
         .buttonStyle(HeaderButtonStyle(faint: true))
-        .help(action.map { Shortcuts.help(label, $0) } ?? label)
+        .modifier(PaneButtonHelp(label: label, action: action))
         .accessibilityLabel(label)
     }
 }
@@ -432,7 +452,7 @@ struct SidebarToggle: View {
             Image(systemName: "sidebar.left")
         }
         .buttonStyle(HeaderButtonStyle())
-        .help(Shortcuts.help(sidebarVisible ? "Hide Sidebar" : "Show Sidebar", .toggleSidebar))
+        .shortcutHelp(sidebarVisible ? "Hide Sidebar" : "Show Sidebar", .toggleSidebar)
         .accessibilityLabel(sidebarVisible ? "Hide Sidebar" : "Show Sidebar")
     }
 }
@@ -449,7 +469,7 @@ struct NewSessionMenu: View {
         .menuStyle(.button)
         .buttonStyle(HeaderButtonStyle())
         .fixedSize()
-        .help("New Session, Group or Project")
+        .shortcutHelp("New Session, Group or Project", .newSession)
         .accessibilityLabel("New Session, Group or Project")
     }
 }
@@ -465,7 +485,7 @@ struct AddMenuItems: View {
             .disabled(workspace.projects.isEmpty)
         Divider()
         Button("New Group…") { workspace.promptForNewGroup() }
-        Button("Import Project…") { workspace.addProjectWithPanel() }
+        Button("Add Project…") { workspace.addProjectWithPanel() }
     }
 }
 
@@ -502,7 +522,7 @@ struct CaptureButton: View {
         }
         .buttonStyle(HeaderButtonStyle())
         .disabled(workspace.selectedSession == nil)
-        .help("Capture a region or window into this session")
+        .shortcutHelp("Capture a region or window into this session", .captureScreen)
         .accessibilityLabel("Capture Screen")
     }
 }
@@ -518,7 +538,7 @@ struct FilesToggle: View {
             Image(systemName: "sidebar.right")
         }
         .buttonStyle(HeaderButtonStyle(on: filesVisible))
-        .help(Shortcuts.help(filesVisible ? "Hide Files" : "Show Files", .toggleFiles))
+        .shortcutHelp(filesVisible ? "Hide Files" : "Show Files", .toggleFiles)
         .accessibilityLabel(filesVisible ? "Hide Files" : "Show Files")
     }
 }
@@ -561,6 +581,8 @@ struct HeaderButtonStyle: ButtonStyle {
 private struct SidebarResizeHandle: View {
     @Binding var width: Double
     var range: ClosedRange<Double> = 200...420
+    /// The width a double-click goes back to.
+    let standard: Double
     /// For a panel on the right, dragging left makes it wider.
     var growsLeftward = false
     @State private var startWidth: Double?
@@ -572,6 +594,7 @@ private struct SidebarResizeHandle: View {
             .contentShape(Rectangle())
             // Not push/pop on hover: hiding the panel under the pointer would leave the cursor stuck.
             .pointerStyle(.columnResize)
+            .onTapGesture(count: 2) { withAnimation(.smooth(duration: 0.2)) { width = standard } }
             .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .global)
                     .onChanged { value in

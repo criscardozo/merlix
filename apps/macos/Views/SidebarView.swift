@@ -35,7 +35,7 @@ struct SidebarView: View {
                         if !workspace.groups.isEmpty {
                             GroupHeader(title: "Projects", projects: loose, collapsed: nil, toggle: nil, folders: folders) {
                                 newSessionMenus(in: nil)
-                                Button("Import Project…") { workspace.addProjectWithPanel(into: nil) }
+                                Button("Add Project…") { workspace.addProjectWithPanel(into: nil) }
                                 Button("New Group…") { workspace.promptForNewGroup() }
                             }
                                 .overlay(alignment: .bottom) { mark(.header(nil), before: false) }
@@ -301,7 +301,7 @@ struct SidebarView: View {
     @ViewBuilder
     private func groupMenu(_ group: ProjectGroup) -> some View {
         newSessionMenus(in: group)
-        Button("Import Project…") { workspace.addProjectWithPanel(into: group) }
+        Button("Add Project…") { workspace.addProjectWithPanel(into: group) }
         Divider()
         Button(group.isCollapsed ? "Expand Group" : "Collapse Group") {
             withAnimation(.smooth(duration: 0.2)) { workspace.toggleCollapsed(group) }
@@ -527,10 +527,10 @@ private struct ProjectRow<Menu: View>: View {
     @Environment(\.sidebarMetrics) private var metrics
 
     var body: some View {
-        HStack(spacing: 9) {
+        HStack(spacing: SidebarMetrics.spacing) {
             ProjectIconView(project: project, size: metrics.projectIcon)
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 9) {
+                HStack(spacing: SidebarMetrics.spacing) {
                     Text(project.name)
                         .fontWeight(session?.unread == true ? .semibold : .regular)
                         .lineLimit(1)
@@ -553,13 +553,13 @@ private struct ProjectRow<Menu: View>: View {
             .frame(width: SidebarMetrics.statusColumn, height: SidebarMetrics.statusColumn)
         }
         .font(.system(size: metrics.textSize))
-        .opacity((running ?? session?.isRunning) == true || selected || hovering ? 1 : 0.6)
+        .opacity((running ?? session?.isRunning) == true || selected || hovering ? 1 : SidebarMetrics.dormantOpacity)
         .padding(.leading, 8)
         .padding(.trailing, 4)
         .frame(height: session.map(StatusLine.shows) == true ? metrics.projectRowWithStatus : metrics.projectRow)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(.primary.opacity(selected ? 0.1 : hovering ? 0.04 : 0)))
+                .fill(.primary.opacity(selected ? SidebarMetrics.selectedFill : hovering ? SidebarMetrics.hoverFill : 0)))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .help(project.displayPath)

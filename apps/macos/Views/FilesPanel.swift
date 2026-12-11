@@ -28,7 +28,7 @@ struct FilesPanel: View {
         .onDisappear { files.listDisappeared() }
         .alert("Save changes to “\(files.openFile?.url.lastPathComponent ?? "")”?", isPresented: $confirmingBack) {
             Button("Save") { if save(files.openFile) { files.openFile = nil } }
-            Button("Don't Save", role: .destructive) { files.openFile = nil }
+            Button("Don’t Save", role: .destructive) { files.openFile = nil }
             Button("Cancel", role: .cancel) {}
         }
         .sheet(isPresented: Binding(get: { newFileFolder != nil }, set: { if !$0 { newFileFolder = nil } })) {
@@ -42,7 +42,7 @@ struct FilesPanel: View {
                 }
             }
         }
-        .alert("Couldn't save", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+        .alert("Couldn’t save", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
             Button("OK") {}
         } message: {
             Text(saveError ?? "")
@@ -73,7 +73,7 @@ struct FilesPanel: View {
                 if file.isDirty {
                     Button("Save") { _ = save(file) }
                         .controlSize(.small)
-                        .help(Shortcuts.help("Save", .saveFile))
+                        .shortcutHelp("Save", .saveFile)
                         .accessibilityLabel("Save")
                 }
                 iconButton("arrow.up.left.and.arrow.down.right", help: "Open in Tab") { files.openInTab(file) }
@@ -104,7 +104,7 @@ struct FilesPanel: View {
         if files.loading {
             ProgressView().controlSize(.small).frame(maxHeight: .infinity)
         } else if files.root == nil {
-            Text("Select a session to see its project's files.")
+            Text("Select a session to see its project’s files.")
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -190,7 +190,7 @@ extension EditedFile {
             return true
         } catch {
             let alert = NSAlert(error: error)
-            alert.messageText = "Couldn't save “\(url.lastPathComponent)”"
+            alert.messageText = "Couldn’t save “\(url.lastPathComponent)”"
             alert.informativeText = error.localizedDescription
             alert.runModal()
             return false
@@ -280,7 +280,7 @@ struct FileTabStrip: View {
             Button("Save") {
                 if let closing, closing.saveOrAlert() { files.closeTab(closing, in: root) }
             }
-            Button("Don't Save", role: .destructive) { if let closing { files.closeTab(closing, in: root) } }
+            Button("Don’t Save", role: .destructive) { if let closing { files.closeTab(closing, in: root) } }
             Button("Cancel", role: .cancel) {}
         }
     }

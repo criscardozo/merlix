@@ -91,7 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 : "Save changes to \(unsaved.count) files before quitting?"
             alert.addButton(withTitle: "Save")
             alert.addButton(withTitle: "Cancel")
-            alert.addButton(withTitle: "Don't Save")
+            alert.addButton(withTitle: "Don’t Save")
             switch alert.runModal() {
             case .alertFirstButtonReturn:
                 // A file that could not be saved keeps Merlix open, edits and all.

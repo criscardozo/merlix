@@ -206,3 +206,21 @@ struct ShortcutRecorder: View {
         monitor = nil
     }
 }
+
+extension View {
+    /// A tooltip naming the action's shortcut ("Split Right (⌘D)"), kept current when it is rebound.
+    func shortcutHelp(_ title: String, _ action: MenuAction) -> some View {
+        modifier(ShortcutHelp(title: title, action: action))
+    }
+}
+
+private struct ShortcutHelp: ViewModifier {
+    let title: String
+    let action: MenuAction
+    @AppStorage(Shortcuts.key, store: .merlix) private var stored = ""
+
+    func body(content: Content) -> some View {
+        let shortcut = Shortcuts(stored).label(action)
+        content.help(shortcut.isEmpty ? title : "\(title) (\(shortcut))")
+    }
+}

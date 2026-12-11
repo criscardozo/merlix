@@ -111,7 +111,7 @@ struct ProjectSheet: View {
                                     draft.project.iconFile = nil
                                     draft.project.usesInitials = true
                                 }
-                                .help("Show the project's initial instead of an image")
+                                .help("Show the project’s initial instead of an image")
                             }
                             if draft.pickedImage != nil || draft.project.iconFile != nil || draft.project.usesInitials == true {
                                 Button("Automatic") {
@@ -263,7 +263,7 @@ struct ProjectSheet: View {
         // Some image types, such as an Icon Composer .icon, are folders NSImage cannot draw.
         guard NSImage(contentsOf: url) != nil else {
             let alert = NSAlert()
-            alert.messageText = "Merlix can't show “\(url.lastPathComponent)”"
+            alert.messageText = "Merlix can’t show “\(url.lastPathComponent)”"
             alert.informativeText = "Choose a PNG, JPEG, SVG or ICNS file."
             alert.runModal()
             return
