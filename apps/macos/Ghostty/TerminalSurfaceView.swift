@@ -26,6 +26,9 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
     private var cursor: NSCursor = .iBeam
     private var pressureStage = 0
     private var windowObservers: [NSObjectProtocol] = []
+    private var mouseMonitor: Any?
+    /// The mouse-down only moved focus here, so its mouse-up is not the program's either.
+    private var suppressNextLeftMouseUp = false
 
     init(sessionID: UUID, workingDirectory: String, initialInput: String?, environment: [String: String]) {
         self.sessionID = sessionID
@@ -72,6 +75,10 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
         ghostty_surface_set_focus(surface, false)
         updateTrackingAreas()
         registerForDraggedTypes([.string, .fileURL])
+        mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            guard let self else { return event }
+            return self.focusClick(event)
+        }
     }
 
     required init?(coder: NSCoder) {
@@ -80,6 +87,7 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
 
     isolated deinit {
         windowObservers.forEach(NotificationCenter.default.removeObserver)
+        if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
         if let surface { ghostty_surface_free(surface) }
     }
 
@@ -95,6 +103,8 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
     /// Frees the surface and its PTY. The view is unusable afterwards.
     func destroy() {
         SecureInput.shared.forget(self)
+        if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
+        mouseMonitor = nil
         guard let surface else { return }
         self.surface = nil
         ghostty_surface_free(surface)
@@ -202,6 +212,7 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
     private func setFocused(_ value: Bool) {
         guard surface != nil, focused != value else { return }
         focused = value
+        if !value { suppressNextLeftMouseUp = false }
         syncSurfaceFocus()
         SecureInput.shared.focusChanged(self, focused: value)
         if value { emit(.focused) }
@@ -254,7 +265,22 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
         super.updateTrackingAreas()
     }
 
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    /// Seen before AppKit dispatches a left click anywhere in the app, like
+    /// Ghostty does it. A click that only moves focus to this pane, or that
+    /// brings the window forward, does not reach the program in it: AppKit
+    /// sends no first mouse to this view, and in the key window of the active
+    /// app the click is consumed here.
+    private func focusClick(_ event: NSEvent) -> NSEvent? {
+        guard let window, event.window === window,
+              window.contentView?.hitTest(event.locationInWindow) === self
+        else { return event }
+        suppressNextLeftMouseUp = false
+        guard window.firstResponder !== self else { return event }
+        window.makeFirstResponder(self)
+        guard NSApp.isActive, window.isKeyWindow else { return event }
+        suppressNextLeftMouseUp = true
+        return nil
+    }
 
     override func mouseDown(with event: NSEvent) {
         guard let surface else { return }
@@ -263,6 +289,10 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if suppressNextLeftMouseUp {
+            suppressNextLeftMouseUp = false
+            return
+        }
         guard let surface else { return }
         ghostty_surface_mouse_button(surface, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_LEFT, Self.mods(event.modifierFlags))
         ghostty_surface_mouse_pressure(surface, 0, 0)
