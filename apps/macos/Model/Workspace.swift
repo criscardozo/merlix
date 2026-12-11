@@ -283,6 +283,18 @@ final class Workspace {
             newSession(in: project.id, command: draft.startsShell ? "" : "claude", resuming: draft.resume)
         } else if let index = projects.firstIndex(where: { $0.id == project.id }) {
             if project.groupID == draft.originalGroupID { project.groupID = projects[index].groupID }
+            if project.path != projects[index].path {
+                // Claude files conversations under the folder they started in, so
+                // resuming one in the new folder only finds "No conversation found".
+                for session in sessions where session.projectID == project.id {
+                    session.claudeSessionID = nil
+                    session.transcriptPath = nil
+                    session.claudeDirectory = nil
+                    session.context = nil
+                    // A claude still running in the old folder is followed again from its next hook.
+                    session.sessionStartSeen = false
+                }
+            }
             projects[index] = project
         }
         ProjectIcons.shared.forget(project.id)
