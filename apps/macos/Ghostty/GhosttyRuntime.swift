@@ -58,6 +58,9 @@ nonisolated struct TerminalBackground: Sendable, Equatable {
     /// The theme's text colour and its 16 ANSI colours, for the file editor.
     var foreground = TerminalColor(red: 0.85, green: 0.85, blue: 0.85)
     var palette: [TerminalColor] = []
+
+    /// A dark theme by its background's perceived brightness, whatever macOS's appearance is.
+    var isDark: Bool { 0.299 * red + 0.587 * green + 0.114 * blue < 0.5 }
 }
 
 nonisolated struct TerminalColor: Sendable, Equatable {

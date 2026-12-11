@@ -70,6 +70,9 @@ struct RootView: View {
         .overlay { BannerLayer() }
         .overlay(alignment: .top) { PaletteLayer() }
         .background { WindowTint() }
+        // Everything here is drawn over the theme's tint, so text, materials and
+        // controls take their light or dark look from the theme, not from macOS.
+        .preferredColorScheme(GhosttyRuntime.shared.background.isDark ? .dark : .light)
         .ignoresSafeArea()
         // A fixed title: setting it lays the title bar out again, and Claude's
         // spinner would do that several times a second, undoing the traffic
