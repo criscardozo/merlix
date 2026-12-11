@@ -177,6 +177,11 @@ final class PreviewWebView: WKWebView {
         // Nothing kept between previews: no cookies, storage or cache on disk.
         configuration.websiteDataStore = .nonPersistent()
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        // WebRTC off in the engine (WebKit SPI, read by key-value coding through its
+        // `_set…:` setter); the user script above is the fallback if the key goes away.
+        if configuration.preferences.responds(to: NSSelectorFromString("_setPeerConnectionEnabled:")) {
+            configuration.preferences.setValue(false, forKey: "peerConnectionEnabled")
+        }
         configuration.defaultWebpagePreferences.allowsContentJavaScript = scripts
         configuration.mediaTypesRequiringUserActionForPlayback = .all
         super.init(frame: .zero, configuration: configuration)
