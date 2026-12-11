@@ -214,14 +214,26 @@ private struct DetailCard: View {
                     .frame(width: 92, height: 92)
                     // As faint as the system symbol it replaces.
                     .opacity(0.45)
-                Text("No sessions")
+                Text(workspace.projects.isEmpty ? "No projects" : "No session open")
             }
         } description: {
-            Text("Add a project folder to start a Claude Code session in it.")
+            Text(workspace.projects.isEmpty
+                ? "Add a project folder to start a Claude Code session in it."
+                : "Choose a session, or start a new one in \(newSessionTarget?.name ?? "a project").")
         } actions: {
-            Button("Add Project…") { workspace.addProjectWithPanel() }
-                .buttonStyle(.glassProminent)
+            if workspace.projects.isEmpty {
+                Button("Add Project…") { workspace.addProjectWithPanel() }
+                    .buttonStyle(.glassProminent)
+            } else {
+                Button("New Session") { workspace.addSessionItem() }
+                    .buttonStyle(.glassProminent)
+            }
         }
+    }
+
+    /// Where New Session starts one with nothing selected.
+    private var newSessionTarget: Project? {
+        workspace.selectedSession.flatMap { workspace.project(for: $0) } ?? workspace.orderedProjects.first
     }
 }
 
