@@ -118,6 +118,7 @@ struct SidebarView: View {
                 .overlay(alignment: .top) { mark(.project(project.id), before: true) }
                 .overlay(alignment: .bottom) { mark(.project(project.id), before: false) }
                 .onTapGesture { workspace.selectFolder(project) }
+                .rowAccessibility(selected: selected) { workspace.selectFolder(project) }
                 .contextMenu { projectMenu(project, session: urgent) }
                 .onDrag { drag(.project(project.id)) }
                 .onDrop(of: [.merlixItem], delegate: dropDelegate(
@@ -139,6 +140,9 @@ struct SidebarView: View {
             .overlay(alignment: .top) { mark(.project(project.id), before: true) }
             .overlay(alignment: .bottom) { mark(.project(project.id), before: false) }
             .onTapGesture { workspace.selectProject(project) }
+            .rowAccessibility(selected: sessions.first.map { $0.id == workspace.selectedSessionID } ?? false) {
+                workspace.selectProject(project)
+            }
             .contextMenu { projectMenu(project, session: sessions.first) }
             .onDrag { drag(.project(project.id)) }
             .onDrop(of: [.merlixItem], delegate: dropDelegate(
@@ -148,6 +152,7 @@ struct SidebarView: View {
             SessionRow(session: session, selected: session.id == workspace.selectedSessionID)
                 .padding(.leading, metrics.sessionIndent)
                 .onTapGesture { workspace.select(session.id) }
+                .rowAccessibility(selected: session.id == workspace.selectedSessionID) { workspace.select(session.id) }
                 .contextMenu { sessionMenu(session) }
                 // Dropped elsewhere, it becomes an item of its own.
                 .onDrag { drag(.session(session.id)) }
@@ -310,6 +315,15 @@ struct SidebarView: View {
         Button("New Group…") { workspace.promptForNewGroup() }
         Divider()
         Button("Delete Group", role: .destructive) { workspace.deleteGroup(group) }
+    }
+}
+
+extension View {
+    /// A row that is clicked to select it, read by VoiceOver as one button, selected or not.
+    func rowAccessibility(selected: Bool, action: @escaping () -> Void) -> some View {
+        accessibilityElement(children: .combine)
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction(.default, action)
     }
 }
 
@@ -511,6 +525,8 @@ private struct MoreButton<Content: View>: View {
         .allowsHitTesting(visible)
         .help("More")
         .accessibilityLabel("More")
+        // The row's context menu offers the same to VoiceOver.
+        .accessibilityHidden(!visible)
     }
 }
 

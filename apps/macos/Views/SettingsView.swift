@@ -311,6 +311,8 @@ private struct InterfacePane: View {
         }
         .buttonStyle(.plain)
         .focusEffectDisabled()
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -795,15 +797,15 @@ private struct AlertsPane: View {
                                     .accessibilityHidden(true)
                                 Text(state.title)
                             }
-                            AlertCheckbox(key: state.indicatorKey)
+                            AlertCheckbox(key: state.indicatorKey, label: "\(state.title): indicator")
                             if state.canNotify {
-                                AlertCheckbox(key: state.notificationKey)
-                                AlertCheckbox(key: state.badgeKey)
+                                AlertCheckbox(key: state.notificationKey, label: "\(state.title): notification")
+                                AlertCheckbox(key: state.badgeKey, label: "\(state.title): Dock badge")
                             } else {
                                 Text("–").foregroundStyle(.tertiary)
                                 Text("–").foregroundStyle(.tertiary)
                             }
-                            AlertSoundPicker(key: state.soundKey)
+                            AlertSoundPicker(key: state.soundKey, label: "\(state.title): sound")
                         }
                     }
                 }
@@ -862,13 +864,15 @@ private struct AlertsPane: View {
 
 private struct AlertCheckbox: View {
     @AppStorage private var on: Bool
+    let label: String
 
-    init(key: String) {
+    init(key: String, label: String) {
         _on = AppStorage(wrappedValue: false, key, store: .merlix)
+        self.label = label
     }
 
     var body: some View {
-        Toggle("", isOn: $on)
+        Toggle(label, isOn: $on)
             .toggleStyle(.checkbox)
             .labelsHidden()
     }
@@ -877,13 +881,15 @@ private struct AlertCheckbox: View {
 /// None or one of macOS's sounds; choosing one plays it.
 private struct AlertSoundPicker: View {
     @AppStorage private var sound: String
+    let label: String
 
-    init(key: String) {
+    init(key: String, label: String) {
         _sound = AppStorage(wrappedValue: "", key, store: .merlix)
+        self.label = label
     }
 
     var body: some View {
-        Picker("Sound", selection: $sound) {
+        Picker(label, selection: $sound) {
             Text("None").tag("")
             Divider()
             ForEach(AlertSound.names, id: \.self) { Text($0).tag($0) }

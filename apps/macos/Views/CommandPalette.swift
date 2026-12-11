@@ -81,6 +81,7 @@ struct CommandPalette: View {
                         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                             row(item, highlighted: index == highlighted)
                                 .onTapGesture { highlighted = index; run(items) }
+                                .rowAccessibility(selected: index == highlighted) { highlighted = index; run(items) }
                                 .onHover { if $0 { highlighted = index } }
                         }
                     }

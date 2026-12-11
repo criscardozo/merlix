@@ -47,6 +47,7 @@ struct SessionTabs: View {
                         .overlay(alignment: .leading) { line(session.id, before: true) }
                         .overlay(alignment: .trailing) { line(session.id, before: false) }
                         .onTapGesture { workspace.select(session.id) }
+                        .rowAccessibility(selected: session.id == workspace.selectedSessionID) { workspace.select(session.id) }
                         .contextMenu { menu(session) }
                         .onDrag {
                             dragging = session.id
