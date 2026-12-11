@@ -104,12 +104,8 @@ private struct NewTabButton: View {
             workspace.addSessionItem()
         } label: {
             Image(systemName: "plus")
-                .frame(width: 26, height: 26)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .font(.system(size: 12))
-        .foregroundStyle(.secondary)
+        .buttonStyle(HeaderButtonStyle())
         .help(Shortcuts.help("New Session", .newSession))
         .accessibilityLabel("New Session")
     }

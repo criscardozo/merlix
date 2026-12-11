@@ -57,11 +57,8 @@ struct FilesPanel: View {
                     if file.isDirty { confirmingBack = true } else { files.openFile = nil }
                 } label: {
                     Image(systemName: "chevron.left")
-                        .frame(width: 22, height: 22)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .buttonStyle(HeaderButtonStyle())
                 .help("Back to Files")
                 .accessibilityLabel("Back to Files")
                 Text(file.url.lastPathComponent)
@@ -153,11 +150,8 @@ struct FilesPanel: View {
     private func iconButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .frame(width: 22, height: 22)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .buttonStyle(HeaderButtonStyle())
         .help(help)
     }
 

@@ -352,18 +352,12 @@ private struct PaneButton: View {
     /// Whose shortcut the tooltip names.
     var action: MenuAction?
     let perform: () -> Void
-    @State private var hovered = false
 
     var body: some View {
         Button(action: perform) {
             Image(systemName: symbol)
-                .frame(width: 24, height: 24)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .font(.system(size: 12))
-        .foregroundStyle(hovered ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
-        .onHover { hovered = $0 }
+        .buttonStyle(HeaderButtonStyle(faint: true))
         .help(action.map { Shortcuts.help(label, $0) } ?? label)
         .accessibilityLabel(label)
     }
@@ -433,12 +427,8 @@ struct SidebarToggle: View {
             sidebarVisible.toggle()
         } label: {
             Image(systemName: "sidebar.left")
-                .frame(width: 26, height: 24)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .font(.system(size: 14))
-        .foregroundStyle(.secondary)
+        .buttonStyle(HeaderButtonStyle())
         .help(Shortcuts.help(sidebarVisible ? "Hide Sidebar" : "Show Sidebar", .toggleSidebar))
         .accessibilityLabel(sidebarVisible ? "Hide Sidebar" : "Show Sidebar")
     }
@@ -451,13 +441,11 @@ struct NewSessionMenu: View {
             AddMenuItems()
         } label: {
             Image(systemName: "plus")
-                .frame(width: 26, height: 24)
         }
         .menuIndicator(.hidden)
         .menuStyle(.button)
-        .buttonStyle(.plain)
-        .font(.system(size: 14))
-        .foregroundStyle(.secondary)
+        .buttonStyle(HeaderButtonStyle())
+        .fixedSize()
         .help("New Session, Group or Project")
         .accessibilityLabel("New Session, Group or Project")
     }
@@ -508,12 +496,8 @@ struct CaptureButton: View {
             if let session = workspace.selectedSession { ScreenCapture.capture(into: session) }
         } label: {
             Image(systemName: "camera.viewfinder")
-                .frame(width: 26, height: 24)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .font(.system(size: 14))
-        .foregroundStyle(.secondary)
+        .buttonStyle(HeaderButtonStyle())
         .disabled(workspace.selectedSession == nil)
         .help("Capture a region or window into this session")
         .accessibilityLabel("Capture Screen")
@@ -529,14 +513,44 @@ struct FilesToggle: View {
             filesVisible.toggle()
         } label: {
             Image(systemName: "sidebar.right")
-                .frame(width: 26, height: 24)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .font(.system(size: 14))
-        .foregroundStyle(filesVisible ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+        .buttonStyle(HeaderButtonStyle(on: filesVisible))
         .help(Shortcuts.help(filesVisible ? "Hide Files" : "Show Files", .toggleFiles))
         .accessibilityLabel(filesVisible ? "Hide Files" : "Show Files")
+    }
+}
+
+/// The small symbol buttons in the title strips and headers: one size, colour
+/// and hover for all. Faint ones (pane and preview controls) brighten on hover.
+struct HeaderButtonStyle: ButtonStyle {
+    var faint = false
+    /// A toggle that is on, such as the files panel while it shows.
+    var on = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        Label(configuration: configuration, faint: faint, on: on)
+    }
+
+    private struct Label: View {
+        let configuration: Configuration
+        let faint: Bool
+        let on: Bool
+        @State private var hovering = false
+        @Environment(\.isEnabled) private var enabled
+
+        var body: some View {
+            let active = enabled && (hovering || configuration.isPressed)
+            configuration.label
+                .font(.system(size: 13))
+                .frame(width: 26, height: 24)
+                .foregroundStyle(active || on ? AnyShapeStyle(.primary) : faint ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(.primary.opacity(configuration.isPressed ? 0.12 : active ? 0.07 : 0)))
+                .opacity(enabled ? 1 : 0.45)
+                .contentShape(Rectangle())
+                .onHover { hovering = $0 }
+        }
     }
 }
 
