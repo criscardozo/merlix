@@ -84,6 +84,27 @@ final class EditedFile {
     /// Only text is ever written back; an image or a page has none.
     var hasText: Bool { preview != .media && preview != .page }
 
+    enum ReadError: Error { case unreadable, tooLarge, binary }
+
+    /// Reads a UTF-8 text file, checking its size before reading any of it.
+    static func readText(_ url: URL) -> Result<String, ReadError> {
+        var info = stat()
+        // Only regular files: reading a FIFO would block for good.
+        guard stat(url.path(percentEncoded: false), &info) == 0, info.st_mode & S_IFMT == S_IFREG else {
+            return .failure(.unreadable)
+        }
+        guard info.st_size <= ProjectFiles.largeFile * 5 else { return .failure(.tooLarge) }
+        guard let data = try? Data(contentsOf: url) else { return .failure(.unreadable) }
+        guard !data.prefix(8000).contains(0), let text = String(data: data, encoding: .utf8) else {
+            return .failure(.binary)
+        }
+        return .success(text)
+    }
+
+    private func readDisk() -> String? {
+        try? Self.readText(url).get()
+    }
+
     /// Writes the text, unless the disk changed since it was read: then the
     /// Changed or Deleted on Disk bar shows and the save throws.
     func save() throws {
@@ -93,7 +114,7 @@ final class EditedFile {
                 deletedOnDisk = true
                 throw DiskConflict.deleted
             }
-        } else if let disk = try? String(contentsOf: url, encoding: .utf8), savedMissing || disk != savedText {
+        } else if let disk = readDisk(), savedMissing || disk != savedText {
             savedMissing = false
             deletedOnDisk = false
             changedOnDisk = true
@@ -111,7 +132,7 @@ final class EditedFile {
     func keepMine() {
         if deletedOnDisk {
             savedMissing = true
-        } else if let disk = try? String(contentsOf: url, encoding: .utf8) {
+        } else if let disk = readDisk() {
             savedText = disk
         }
         changedOnDisk = false
@@ -120,7 +141,7 @@ final class EditedFile {
 
     /// Takes the disk's version; unsaved edits are lost.
     func reload() {
-        guard hasText, let disk = try? String(contentsOf: url, encoding: .utf8) else { return }
+        guard hasText, let disk = readDisk() else { return }
         savedText = disk
         savedMissing = false
         changedOnDisk = false
@@ -161,7 +182,7 @@ final class EditedFile {
             deletedOnDisk = false
             savedMissing = false
         }
-        guard let disk = try? String(contentsOf: url, encoding: .utf8), disk != savedText else { return }
+        guard let disk = readDisk(), disk != savedText else { return }
         if isDirty {
             changedOnDisk = true
         } else {
@@ -272,19 +293,17 @@ final class ProjectFiles {
             }
             return EditedFile(url: url, text: "", preview: .media)
         }
-        guard let data = try? Data(contentsOf: url) else {
+        switch EditedFile.readText(url) {
+        case .success(let text):
+            return EditedFile(url: url, text: text, preview: preview)
+        case .failure(.unreadable):
             openError = "Merlix could not read this file."
-            return nil
-        }
-        guard data.count <= Self.largeFile * 5 else {
+        case .failure(.tooLarge):
             openError = "This file is too large to open here."
-            return nil
-        }
-        guard !data.prefix(8000).contains(0), let text = String(data: data, encoding: .utf8) else {
+        case .failure(.binary):
             openError = "This looks like a binary file."
-            return nil
         }
-        return EditedFile(url: url, text: text, preview: preview)
+        return nil
     }
 
     nonisolated private static func same(_ url: URL, _ path: String) -> Bool {
