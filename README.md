@@ -88,6 +88,9 @@ It is named after Merlí, a black cat.
 - **Terminal comforts.** Find (⌘F), go to a session (⌘P), a command palette (⇧⌘P, with ⌃J/⌃K or ⌃N/⌃P to move), file drop,
   secure input at password prompts, and Look Up. Insert Path (⌃⌘I) picks one of the
   project's files, recent ones first, and types its escaped path at the cursor.
+- **Menus.** Go holds the navigation (Go to Session, Session 1–9, previous and next, Back and
+  Forward, the next session needing attention); View the sidebar, files, palette and panes;
+  Session what acts on the selected session. Help opens this page.
 - **Your own shortcuts.** Settings › Shortcuts lists Merlix's menu commands, filterable
   by name; record, clear or reset any of them, with a warning when a key is used twice.
   Keys typed in a terminal follow your Ghostty config first.
@@ -156,7 +159,8 @@ it until the submodule changes.
 - **Start at launch:** sessions start the first time you open them. Settings › General can
   start them all when Merlix opens, or a single project can from its menu in the sidebar.
 - **`~/Library/Application Support/Merlix/ghostty.conf`:** any Ghostty setting, applied to
-  Merlix only, on top of your Ghostty config. Reload with ⇧⌘, or from the command palette.
+  Merlix only, on top of your Ghostty config. Reload with ⇧⌘, (also in the Merlix
+  menu, Settings › Terminal and the command palette).
 
 ## Layout
 

@@ -2,19 +2,22 @@ import AppKit
 
 /// Merlix's own menu commands whose shortcut can be changed in Settings › Shortcuts.
 enum MenuAction: String, CaseIterable, Identifiable {
+    // In menu order, which is the order Settings › Shortcuts lists them in.
+    case reloadTerminalSettings, openGhosttyConf
     case newSession, newShell, undoClose, addProject, saveFile, close
     case findInTerminal, findNext, findPrevious
-    case toggleSidebar, toggleFiles
-    case goToSession, commandPalette
+    case toggleSidebar, toggleFiles, commandPalette
     case splitRight, splitDown, splitBestFit, equalizeSplits, zoomPane
+    case goToSession, previousSession, nextSession, nextNeedingAttention, back, forward
     case insertPath, captureScreen
     case renameSession, projectSettings, markUnread, mute, copyLink, restartSession, restartAll, restartWhenIdle
-    case previousSession, nextSession, nextNeedingAttention, back, forward
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .reloadTerminalSettings: "Reload Terminal Settings"
+        case .openGhosttyConf: "Open ghostty.conf"
         case .newSession: "New Session"
         case .newShell: "New Shell"
         case .undoClose: "Undo Close Session or Pane"
@@ -53,15 +56,19 @@ enum MenuAction: String, CaseIterable, Identifiable {
 
     var menu: String {
         switch self {
+        case .reloadTerminalSettings, .openGhosttyConf: "Merlix"
         case .newSession, .newShell, .undoClose, .addProject, .saveFile, .close: "File"
         case .findInTerminal, .findNext, .findPrevious: "Edit"
-        case .toggleSidebar, .toggleFiles: "View"
+        case .toggleSidebar, .toggleFiles, .commandPalette, .splitRight, .splitDown, .splitBestFit, .equalizeSplits, .zoomPane: "View"
+        case .goToSession, .previousSession, .nextSession, .nextNeedingAttention, .back, .forward: "Go"
         default: "Session"
         }
     }
 
     var defaultCombo: KeyCombo? {
         switch self {
+        // Ghostty's own binding for reload_config, so the key does the same everywhere.
+        case .reloadTerminalSettings: KeyCombo(key: ",", modifiers: [.command, .shift])
         case .newSession: KeyCombo(key: "n", modifiers: .command)
         case .newShell: KeyCombo(key: "n", modifiers: [.command, .option])
         case .undoClose: KeyCombo(key: "t", modifiers: [.command, .shift])
@@ -88,7 +95,7 @@ enum MenuAction: String, CaseIterable, Identifiable {
         case .nextNeedingAttention: KeyCombo(key: "a", modifiers: [.command, .shift])
         case .back: KeyCombo(key: "[", modifiers: [.command, .option])
         case .forward: KeyCombo(key: "]", modifiers: [.command, .option])
-        case .captureScreen, .renameSession, .projectSettings, .mute, .copyLink, .restartSession, .restartAll, .restartWhenIdle: nil
+        case .openGhosttyConf, .captureScreen, .renameSession, .projectSettings, .mute, .copyLink, .restartSession, .restartAll, .restartWhenIdle: nil
         }
     }
 }

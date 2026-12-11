@@ -228,11 +228,11 @@ struct CommandPalette: View {
                  detail: shortcuts.label(.restartWhenIdle)) {
                 workspace.toggleRelaunchWhenIdle()
             },
-            Item(id: "reload", title: "Reload Terminal Settings", detail: "⇧⌘,") {
+            Item(id: "reload", title: "Reload Terminal Settings", detail: shortcuts.label(.reloadTerminalSettings)) {
                 GhosttyRuntime.shared.reloadConfig()
             },
             Item(id: "settings", title: "Settings…", detail: "⌘,") { workspace.settingsRequest += 1 },
-            Item(id: "overrides", title: "Open ghostty.conf") {
+            Item(id: "overrides", title: "Open ghostty.conf", detail: shortcuts.label(.openGhosttyConf)) {
                 GhosttyRuntime.shared.openOverrides()
             },
         ]

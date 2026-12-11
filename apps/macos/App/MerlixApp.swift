@@ -183,9 +183,7 @@ struct MerlixCommands: Commands {
             Button("Find Previous") { Self.find(.previousMatch, terminal: "navigate_search:previous") }
                 .keyboardShortcut(key(.findPrevious))
         }
-        CommandMenu("Session") {
-            Button("Go to Session…") { Workspace.shared.togglePalette(.sessions) }
-                .keyboardShortcut(key(.goToSession))
+        CommandGroup(after: .sidebar) {
             Button("Command Palette…") { Workspace.shared.togglePalette() }
                 .keyboardShortcut(key(.commandPalette))
             Divider()
@@ -201,6 +199,48 @@ struct MerlixCommands: Commands {
                 Workspace.shared.toggleZoomSelected()
             }
                 .keyboardShortcut(key(.zoomPane))
+        }
+        CommandGroup(before: .systemServices) {
+            Button("Reload Terminal Settings") { GhosttyRuntime.shared.reloadConfig() }
+                .keyboardShortcut(key(.reloadTerminalSettings))
+            Button("Open ghostty.conf") { GhosttyRuntime.shared.openOverrides() }
+                .keyboardShortcut(key(.openGhosttyConf))
+            Divider()
+        }
+        CommandGroup(replacing: .help) {
+            Button("Merlix Help") { NSWorkspace.shared.open(Self.readme) }
+        }
+        CommandMenu("Go") {
+            Button("Go to Session…") { Workspace.shared.togglePalette(.sessions) }
+                .keyboardShortcut(key(.goToSession))
+            Divider()
+            Button("Previous Session") { Workspace.shared.selectSession(at: -1) }
+                .keyboardShortcut(key(.previousSession))
+            Button("Next Session") { Workspace.shared.selectSession(at: -2) }
+                .keyboardShortcut(key(.nextSession))
+            Button("Next Session Needing Attention") { Workspace.shared.selectNextNeedingAttention() }
+                .keyboardShortcut(key(.nextNeedingAttention))
+            Divider()
+            Button("Back") { Workspace.shared.goBack() }
+                .keyboardShortcut(key(.back))
+            Button("Forward") { Workspace.shared.goForward() }
+                .keyboardShortcut(key(.forward))
+            Divider()
+            // Sidebar and Tabs: ⌘1–9 pick a tab of the selected project, ⌥⌘1–9 a project.
+            let projectTabs = sidebarVisible && sidebarStyle == SidebarStyle.tabs.rawValue
+            ForEach(1...9, id: \.self) { index in
+                Button(projectTabs ? "Tab \(index)" : "Session \(index)") { Workspace.shared.selectSession(at: index) }
+                    .keyboardShortcut(KeyEquivalent(Character("\(index)")))
+            }
+            if projectTabs {
+                Divider()
+                ForEach(1...9, id: \.self) { index in
+                    Button("Project \(index)") { Workspace.shared.selectFolder(at: index) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(index)")), modifiers: [.command, .option])
+                }
+            }
+        }
+        CommandMenu("Session") {
             Button("Insert Path…") { Workspace.shared.togglePalette(.paths) }
                 .keyboardShortcut(key(.insertPath))
             Button("Capture Screen…") {
@@ -229,6 +269,7 @@ struct MerlixCommands: Commands {
                 if let session = Workspace.shared.selectedSession { DeepLink.copy(session) } else { NSSound.beep() }
             }
                 .keyboardShortcut(key(.copyLink))
+            Divider()
             Button("Restart Session") {
                 if let session = Workspace.shared.selectedSession { Workspace.shared.requestRestart(session) }
             }
@@ -241,33 +282,10 @@ struct MerlixCommands: Commands {
                 get: { armed },
                 set: { _ in Workspace.shared.toggleRelaunchWhenIdle() }))
                 .keyboardShortcut(key(.restartWhenIdle))
-            Divider()
-            // Sidebar and Tabs: ⌘1–9 pick a tab of the selected project, ⌥⌘1–9 a project.
-            let projectTabs = sidebarVisible && sidebarStyle == SidebarStyle.tabs.rawValue
-            ForEach(1...9, id: \.self) { index in
-                Button(projectTabs ? "Tab \(index)" : "Session \(index)") { Workspace.shared.selectSession(at: index) }
-                    .keyboardShortcut(KeyEquivalent(Character("\(index)")))
-            }
-            if projectTabs {
-                Divider()
-                ForEach(1...9, id: \.self) { index in
-                    Button("Project \(index)") { Workspace.shared.selectFolder(at: index) }
-                        .keyboardShortcut(KeyEquivalent(Character("\(index)")), modifiers: [.command, .option])
-                }
-            }
-            Divider()
-            Button("Previous Session") { Workspace.shared.selectSession(at: -1) }
-                .keyboardShortcut(key(.previousSession))
-            Button("Next Session") { Workspace.shared.selectSession(at: -2) }
-                .keyboardShortcut(key(.nextSession))
-            Button("Next Session Needing Attention") { Workspace.shared.selectNextNeedingAttention() }
-                .keyboardShortcut(key(.nextNeedingAttention))
-            Button("Back") { Workspace.shared.goBack() }
-                .keyboardShortcut(key(.back))
-            Button("Forward") { Workspace.shared.goForward() }
-                .keyboardShortcut(key(.forward))
         }
     }
+
+    private static let readme = URL(string: "https://github.com/criscardozo/merlix#readme")!
 
     /// Find in the file editor when it has focus, else in the terminal.
     private static func find(_ action: NSTextFinder.Action, terminal binding: String) {
