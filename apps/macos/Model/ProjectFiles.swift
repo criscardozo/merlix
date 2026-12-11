@@ -201,6 +201,8 @@ final class ProjectFiles {
     private(set) var root: String?
     private(set) var nodes: [FileNode] = []
     private(set) var loading = false
+    /// The list stops at `fileLimit` files; the panel says so.
+    private(set) var truncated = false
     var openFile: EditedFile?
     /// Files opened in tabs over the terminal, per project folder.
     private(set) var tabs: [String: [EditedFile]] = [:]
@@ -211,11 +213,18 @@ final class ProjectFiles {
 
     /// Files larger than this open read-only and without colours.
     static let largeFile = 2_000_000
+    nonisolated static let fileLimit = 20_000
 
     /// Each project keeps the file it had open, unsaved edits included.
     @ObservationIgnored private var buffers: [String: EditedFile] = [:]
     @ObservationIgnored private var stream: FSEventStreamRef?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    /// The panel or the palette's path list, while either is on screen. With
+    /// neither, changes only mark the list stale, to be read when one appears.
+    @ObservationIgnored private var viewers = 0
+    @ObservationIgnored private var stale = false
+    /// The shown folder has been listed at least once.
+    @ObservationIgnored private var listed = false
 
     /// Every file in the list, as absolute paths, in the list's order.
     var filePaths: [String] {
@@ -236,6 +245,10 @@ final class ProjectFiles {
         if let root { buffers[root] = openFile }
         root = path
         nodes = []
+        truncated = false
+        listed = false
+        loading = false
+        refreshTask?.cancel()
         // Taken out, so a file closed later is not still counted as unsaved.
         openFile = path.flatMap { buffers.removeValue(forKey: $0) }
         openError = nil
@@ -249,21 +262,38 @@ final class ProjectFiles {
         watch(path)
     }
 
-    func refresh() {
+    /// Lists the folder again; `settling` waits for a burst of changes (a
+    /// build, a checkout) to end first.
+    func refresh(settling: Bool = false) {
         guard let root else { return }
-        loading = nodes.isEmpty
+        guard viewers > 0 else {
+            stale = true
+            return
+        }
+        stale = false
+        loading = !listed
         refreshTask?.cancel()
         refreshTask = Task {
-            // Changes come in bursts (a build, a checkout); list once they settle.
-            if !loading {
+            if settling {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
             }
-            let tree = await Task.detached { Self.tree(at: root) }.value
+            let (tree, truncated) = await Task.detached { Self.tree(at: root) }.value
             guard !Task.isCancelled, self.root == root else { return }
-            nodes = tree
+            if tree != nodes { nodes = tree }
+            if truncated != self.truncated { self.truncated = truncated }
+            listed = true
             loading = false
         }
+    }
+
+    func listAppeared() {
+        viewers += 1
+        if stale || !listed { refresh() }
+    }
+
+    func listDisappeared() {
+        viewers = max(0, viewers - 1)
     }
 
     /// Shows `path` in the panel, or brings its tab forward if it has one, so
@@ -307,8 +337,16 @@ final class ProjectFiles {
         return nil
     }
 
+    /// The same file however its path is spelt: /tmp or /private/tmp, through
+    /// a symlink, with `..` in it.
     nonisolated private static func same(_ url: URL, _ path: String) -> Bool {
-        url.path(percentEncoded: false) == path
+        same(url, URL(filePath: path))
+    }
+
+    nonisolated private static func same(_ a: URL, _ b: URL) -> Bool {
+        guard a != b else { return true }
+        guard a.isFileURL, b.isFileURL else { return false }
+        return realPath(a.path(percentEncoded: false)) == realPath(b.path(percentEncoded: false))
     }
 
     /// Open files with edits not yet saved, in any project.
@@ -413,9 +451,7 @@ final class ProjectFiles {
     /// Tracked and untracked files, each once (a conflicted file has an index
     /// entry per side), without the ones deleted but not yet staged.
     nonisolated private static func gitFiles(at root: String) -> [String]? {
-        // Untracked files mean a walk of the whole folder; not at home or the disk root.
-        let others = ProjectIcons.isHomeOrRoot(URL(filePath: root, directoryHint: .isDirectory)) ? [] : ["--others"]
-        guard let files = git(["ls-files", "--cached"] + others + ["--exclude-standard", "--deduplicate", "-z"], at: root)
+        guard let files = git(["ls-files", "--cached", "--others", "--exclude-standard", "--deduplicate", "-z"], at: root)
         else { return nil }
         let deleted = Set(git(["ls-files", "--deleted", "-z"], at: root) ?? [])
         return deleted.isEmpty ? files : files.filter { !deleted.contains($0) }
@@ -452,7 +488,7 @@ final class ProjectFiles {
                 // so the folder's own path cannot simply be cut off the front.
                 paths.append(url.pathComponents.suffix(walker.level).joined(separator: "/"))
             }
-            if paths.count >= 20_000 { break }
+            if paths.count >= fileLimit { break }
         }
         return paths
     }
@@ -552,6 +588,6 @@ final class ProjectFiles {
         for file in open where file.url.isFileURL && changed.contains(Self.realPath(file.url.path(percentEncoded: false))) {
             file.diskChanged()
         }
-        refresh()
+        refresh(settling: true)
     }
 }

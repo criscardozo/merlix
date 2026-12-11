@@ -24,6 +24,8 @@ struct FilesPanel: View {
             }
         }
         .task(id: project?.path) { files.show(project?.path) }
+        .onAppear { files.listAppeared() }
+        .onDisappear { files.listDisappeared() }
         .alert("Save changes to “\(files.openFile?.url.lastPathComponent ?? "")”?", isPresented: $confirmingBack) {
             Button("Save") { if save(files.openFile) { files.openFile = nil } }
             Button("Don't Save", role: .destructive) { files.openFile = nil }
@@ -121,6 +123,14 @@ struct FilesPanel: View {
                 if let root = files.root {
                     Button("New File…") { newFileFolder = root }
                 }
+            }
+            if files.truncated {
+                Text("Showing the first \(ProjectFiles.fileLimit.formatted()) files.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }

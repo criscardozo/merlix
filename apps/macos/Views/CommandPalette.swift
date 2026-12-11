@@ -102,8 +102,14 @@ struct CommandPalette: View {
         .shadow(color: .black.opacity(0.3), radius: 24, y: 8)
         .onAppear {
             focused = true
-            if mode == .paths { paths = Self.pathEntries(for: workspace) }
+            if mode == .paths {
+                paths = Self.pathEntries(for: workspace)
+                ProjectFiles.shared.listAppeared()
+            }
         }
+        .onDisappear { if mode == .paths { ProjectFiles.shared.listDisappeared() } }
+        // A list that was stale when the palette opened arrives a moment later.
+        .onChange(of: ProjectFiles.shared.nodes) { if mode == .paths { paths = Self.pathEntries(for: workspace) } }
         .onChange(of: query) { highlighted = 0 }
     }
 
