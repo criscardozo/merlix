@@ -70,14 +70,17 @@ nonisolated enum Clipboard {
         nonisolated(unsafe) let state = state
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
-                guard let surface = view.surface else { return }
+                guard view.surface != nil else { return }
                 let alert = NSAlert()
                 alert.messageText = "Paste text with line breaks?"
                 alert.informativeText = "This terminal may run each line as a command.\n\n"
                     + (text.count > 400 ? String(text.prefix(400)) + "…" : text)
                 alert.addButton(withTitle: "Paste")
                 alert.addButton(withTitle: "Cancel")
-                if alert.runModal() == .alertFirstButtonReturn {
+                let paste = alert.runModal() == .alertFirstButtonReturn
+                // The pane may have closed while the alert was up, freeing the surface and the request with it.
+                guard let surface = view.surface else { return }
+                if paste {
                     complete(surface, contents: contents, available: available, state: state, confirmed: true)
                 } else {
                     ghostty_surface_deny_clipboard_request(surface, state)
