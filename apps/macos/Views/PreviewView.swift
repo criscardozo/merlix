@@ -63,6 +63,15 @@ enum PreviewPolicy {
         return String(decoding: data, as: UTF8.self)
     }
 
+    /// Removes WebRTC before a page's own scripts run, in every frame. Content
+    /// rules never see its traffic: a peer connection reaches any STUN or TURN
+    /// server a page names, whatever the rules block.
+    static let withoutWebRTC = """
+        for (const name of Object.getOwnPropertyNames(window)) {
+            if (/^(webkit)?RTC/.test(name)) { try { delete window[name] } catch {} }
+        }
+        """
+
     /// `^http://localhost:8765[/?#]` and its WebSocket twin; nothing when the URL is not http(s).
     static func originPatterns(_ page: URL) -> [String] {
         guard let scheme = page.scheme?.lowercased(), scheme == "http" || scheme == "https",
@@ -160,6 +169,9 @@ final class PreviewWebView: WKWebView {
 
         self.file = file
         content = WKUserContentController()
+        if scripts {
+            content.addUserScript(WKUserScript(source: PreviewPolicy.withoutWebRTC, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
         let configuration = WKWebViewConfiguration()
         configuration.userContentController = content
         // Nothing kept between previews: no cookies, storage or cache on disk.
