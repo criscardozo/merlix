@@ -304,7 +304,7 @@ final class ProjectFiles {
         return tabs[root]?.first { $0.url == url }
     }
 
-    /// The file ⌘S saves: the tab on show, else the one in the panel.
+    /// The file ⌘S saves when no editor has focus: the tab on show, else the one in the panel.
     var currentFile: EditedFile? {
         root.flatMap { activeFile(in: $0) } ?? openFile
     }

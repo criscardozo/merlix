@@ -10,6 +10,11 @@ struct CodeEditor: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(file: file) }
 
+    /// The file whose editor has the keyboard, when one does.
+    static var focusedFile: EditedFile? {
+        ((NSApp.keyWindow?.firstResponder as? NSTextView)?.delegate as? Coordinator)?.file
+    }
+
     func makeNSView(context: Context) -> NSView {
         // TextKit 1: the line number ruler places lines through its layout manager.
         let scroll = NSScrollView()

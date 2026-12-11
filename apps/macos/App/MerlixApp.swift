@@ -147,11 +147,16 @@ struct MerlixCommands: Commands {
                 .keyboardShortcut(key(.toggleFiles))
         }
         CommandGroup(replacing: .saveItem) {
+            // Not .disabled: which editor has focus is not observed, and a stale
+            // disabled item would swallow ⌘S.
+            Button("Save File") {
+                if let file = CodeEditor.focusedFile ?? ProjectFiles.shared.currentFile, file.isDirty {
+                    file.saveOrAlert()
+                }
+            }
+            .keyboardShortcut(key(.saveFile))
             // ⌘W closes the session even when the terminal does not have focus,
             // instead of closing the only window and quitting.
-            Button("Save File") { ProjectFiles.shared.currentFile?.saveOrAlert() }
-                .keyboardShortcut(key(.saveFile))
-                .disabled(ProjectFiles.shared.currentFile?.isDirty != true)
             Button("Close") { Workspace.shared.closeSelectedSession() }
                 .keyboardShortcut(key(.close))
         }
