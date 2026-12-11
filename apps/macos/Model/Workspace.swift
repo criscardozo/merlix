@@ -895,6 +895,9 @@ final class Workspace {
 
     private func handle(_ event: TerminalEvent, from view: TerminalSurfaceView?) {
         let session = view.flatMap { view in sessions.first { $0.id == view.sessionID } }
+        // Splits are shells beside the session: their titles, progress reports and
+        // keys say nothing about what runs in the first pane.
+        let main = session.flatMap { view === $0.surfaceView ? $0 : nil }
 
         switch event {
         case .newSession:
@@ -913,9 +916,10 @@ final class Workspace {
                 self?.requestClose(session)
             }
         case .title(let title):
-            session?.title = title
+            guard let session = main else { return }
+            session.title = title
             // Without hooks, the title is the only sign of a Claude typed by hand.
-            if let session, view === session.surfaceView, !session.isClaude, !session.hooksActive {
+            if !session.isClaude, !session.hooksActive {
                 followHandStartedClaude(in: session, title: title)
             }
         case .pwd(let pwd):
@@ -925,17 +929,17 @@ final class Workspace {
             // Splits come back in the folder they were last in.
             if let session, view !== session.surfaceView, session.paneCount > 1 { save() }
         case .progress(let progress):
-            guard let session else { return }
+            guard let session = main else { return }
             apply(progress, to: session)
         case .notification(let title, let body):
             // Hooks already report permission prompts and questions, with more detail.
-            guard let session, !session.hooksActive else { return }
+            guard let session = main, !session.hooksActive else { return }
             set(session, to: .needsYou, message: body.isEmpty ? title : body)
         case .bell:
             guard let session, !isVisible(session) else { return }
             session.unread = true
         case .userInput:
-            guard let session, session.status == .needsYou || session.status == .error else { return }
+            guard let session = main, session.status == .needsYou || session.status == .error else { return }
             set(session, to: .idle)
         case .focused:
             // Focus coming back to the same pane (after the palette or find bar)
