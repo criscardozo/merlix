@@ -170,17 +170,22 @@ final class ClaudeHooks {
     }
 
     private func read(_ fd: Int32) {
-        guard var connection = connections[fd] else { return }
+        guard connections[fd] != nil else { return }
         var chunk = [UInt8](repeating: 0, count: 16 * 1024)
         let count = Darwin.read(fd, &chunk, chunk.count)
+        // The socket is non-blocking: nothing to read yet is not the end.
+        if count < 0, errno == EAGAIN || errno == EINTR { return }
         if count <= 0 {
             finish(fd, respond: false)
             return
         }
-        connection.buffer.append(contentsOf: chunk[..<count])
-        connections[fd] = connection
-        guard let request = Self.parse(connection.buffer) else {
-            if connection.buffer.count > 1 << 20 { finish(fd, respond: false) }
+        // In place: a copy of the buffer per chunk adds up on a large body.
+        connections[fd]?.buffer.append(contentsOf: chunk[..<count])
+        guard let buffer = connections[fd]?.buffer else { return }
+        guard let request = Self.parse(buffer) else {
+            // PostToolUse carries the tool's whole output. Claude still waits for
+            // an answer to a body too big to keep, so it gets one, unread.
+            if buffer.count > 16 << 20 { finish(fd, respond: true) }
             return
         }
         finish(fd, respond: true)
